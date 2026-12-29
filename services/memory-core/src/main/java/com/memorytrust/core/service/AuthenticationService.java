@@ -74,7 +74,7 @@ public class AuthenticationService {
             .orElseGet(() -> userRepository.findByEmail(request.getUsernameOrEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found")));
 
-        if (user.getStatus() != User.UserStatus.ACTIVE) {
+        if (user.getStatus() == User.UserStatus.SUSPENDED || user.getStatus() == User.UserStatus.DELETED) {
             throw new IllegalStateException("User account is not active");
         }
 

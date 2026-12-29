@@ -1,5 +1,6 @@
 package com.memorytrust.core;
 
+import com.memorytrust.core.entity.User;
 import com.memorytrust.core.repository.UserRepository;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -30,13 +31,13 @@ public class MemoryCoreApplication {
     public UserDetailsService userDetailsService(UserRepository userRepository) {
         return username -> userRepository.findByUsername(username)
             .map(user -> org.springframework.security.core.userdetails.User.builder()
-                .username(user.getUsername())
+                .username(username)
                 .password(user.getPasswordHash())
-                .authorities(user.getRole().toString())
+                .authorities(user.getRole() != null ? user.getRole().toString() : "USER")
                 .accountExpired(false)
                 .accountLocked(false)
                 .credentialsExpired(false)
-                .disabled(false)
+                .disabled(user.getStatus() != User.UserStatus.ACTIVE)
                 .build())
             .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }

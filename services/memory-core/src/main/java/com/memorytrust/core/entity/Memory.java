@@ -1,6 +1,5 @@
 package com.memorytrust.core.entity;
 
-import com.pgvector.hibernate.Vector;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -23,7 +22,7 @@ import java.util.*;
 @Getter
 @Setter
 @EqualsAndHashCode(exclude = {"workspace", "versions", "trustAssessments", "securityIncidents"})
-@ToString(exclude = {"workspace", "versions", "trustAssessments", "securityIncidents", "embedding"})
+@ToString(exclude = {"workspace", "versions", "trustAssessments", "securityIncidents"})
 public class Memory {
 
     @Id
@@ -65,7 +64,7 @@ public class Memory {
     private Float trustScore = 0.0f;
 
     @Column(columnDefinition = "vector(1536)")
-    private Vector embedding;
+    private String embedding;
 
     @Column(length = 2000)
     private String sourceContext;

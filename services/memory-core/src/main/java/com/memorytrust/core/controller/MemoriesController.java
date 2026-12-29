@@ -1,6 +1,7 @@
 package com.memorytrust.core.controller;
 
 import com.memorytrust.core.dto.MemoryDTO;
+import com.memorytrust.core.dto.ProvenanceEventDTO;
 import com.memorytrust.core.entity.Memory;
 import com.memorytrust.core.service.MemoryIngestionService;
 import com.memorytrust.core.service.MemoryRetrievalService;

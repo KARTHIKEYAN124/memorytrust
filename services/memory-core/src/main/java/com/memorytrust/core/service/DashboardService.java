@@ -119,10 +119,10 @@ public class DashboardService {
 
         float threatLevel = calculateThreatLevel(incidents);
         long anomalousAccessCount = incidents.stream()
-            .filter(i -> i.getIncidentType() == SecurityIncident.IncidentType.ANOMALOUS_ACCESS)
+            .filter(i -> i.getType() == SecurityIncident.IncidentType.ANOMALOUS_ACCESS)
             .count();
         long unauthorizedAccessAttempts = incidents.stream()
-            .filter(i -> i.getIncidentType() == SecurityIncident.IncidentType.UNAUTHORIZED_ACCESS)
+            .filter(i -> i.getType() == SecurityIncident.IncidentType.UNAUTHORIZED_ACCESS)
             .count();
 
         List<DashboardDTO.SecurityEvent> recentIncidents = incidents.stream()
@@ -340,10 +340,10 @@ public class DashboardService {
         if (incidents.isEmpty()) return 0f;
 
         long criticalIncidents = incidents.stream()
-            .filter(i -> i.getSeverity() == SecurityIncident.IncidentSeverity.CRITICAL)
+            .filter(i -> i.getSeverity() == SecurityIncident.Severity.CRITICAL)
             .count();
         long highIncidents = incidents.stream()
-            .filter(i -> i.getSeverity() == SecurityIncident.IncidentSeverity.HIGH)
+            .filter(i -> i.getSeverity() == SecurityIncident.Severity.HIGH)
             .count();
 
         return Math.min(1.0f, (criticalIncidents * 0.5f + highIncidents * 0.3f) / Math.max(1, incidents.size()));
