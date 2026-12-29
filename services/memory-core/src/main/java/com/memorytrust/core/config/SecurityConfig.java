@@ -34,10 +34,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-            // Phase 20: Enhanced CSRF protection with OWASP compliance
-            .csrf(csrf -> csrf
-                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                .disable())  // Disabled for stateless API
+            .csrf(csrf -> csrf.disable())  // Disabled for stateless API
 
             // Phase 20: Hardened CORS configuration
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -45,14 +42,14 @@ public class SecurityConfig {
             // Phase 20: Stateless session management for API security
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                .sessionFixationProtection(SessionFixationProtection.NONE))
+                .sessionFixation(fixation -> fixation.changeSessionId()))
 
             // Phase 20: Security headers for defense in depth
             .headers(headers -> headers
                 .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'"))
-                .xssProtection(xss -> xss.headerValue(XXssProtectionHeaderWriter.HeaderValue.ONE_MODE_BLOCK))
+                .xssProtection(xss -> xss.headerValue(org.springframework.security.web.header.writers.XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK))
                 .frameOptions(frame -> frame.deny())
-                .contentTypeOptions(cto -> cto))
+                .contentTypeOptions(org.springframework.security.config.Customizer.withDefaults()))
 
             // Phase 20: Authorization with strict enforcement
             .authorizeHttpRequests(authz -> authz
