@@ -10,7 +10,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.*;
+
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
@@ -105,8 +105,8 @@ class KnowledgeGraphServiceTest {
         dependency.setId(2L);
 
         MemoryConflict conflict = new MemoryConflict();
-        conflict.setMemory(testMemory);
-        conflict.setRelatedMemory(dependency);
+        conflict.setPrimaryMemory(testMemory);
+        conflict.setConflictingMemory(dependency);
 
         when(memoryConflictRepository.findByMemory(testMemory)).thenReturn(List.of(conflict));
         when(memoryConflictRepository.findByRelatedMemory(testMemory)).thenReturn(new ArrayList<>());
@@ -140,8 +140,8 @@ class KnowledgeGraphServiceTest {
         dependentMemory.setWorkspace(testWorkspace);
 
         MemoryConflict conflict = new MemoryConflict();
-        conflict.setMemory(dependentMemory);
-        conflict.setRelatedMemory(testMemory);
+        conflict.setPrimaryMemory(dependentMemory);
+        conflict.setConflictingMemory(testMemory);
 
         when(memoryRepository.findById(1L)).thenReturn(Optional.of(testMemory));
         when(memoryRepository.findById(2L)).thenReturn(Optional.of(dependentMemory));
@@ -167,12 +167,12 @@ class KnowledgeGraphServiceTest {
         dependency2.setWorkspace(testWorkspace);
 
         MemoryConflict conflict1 = new MemoryConflict();
-        conflict1.setMemory(dependency1);
-        conflict1.setRelatedMemory(testMemory);
+        conflict1.setPrimaryMemory(dependency1);
+        conflict1.setConflictingMemory(testMemory);
 
         MemoryConflict conflict2 = new MemoryConflict();
-        conflict2.setMemory(dependency2);
-        conflict2.setRelatedMemory(dependency1);
+        conflict2.setPrimaryMemory(dependency2);
+        conflict2.setConflictingMemory(dependency1);
 
         when(memoryRepository.findById(1L)).thenReturn(Optional.of(testMemory));
         when(memoryRepository.findById(2L)).thenReturn(Optional.of(dependency1));
@@ -197,8 +197,8 @@ class KnowledgeGraphServiceTest {
         dependentMemory.setWorkspace(testWorkspace);
 
         MemoryConflict conflict = new MemoryConflict();
-        conflict.setMemory(dependentMemory);
-        conflict.setRelatedMemory(testMemory);
+        conflict.setPrimaryMemory(dependentMemory);
+        conflict.setConflictingMemory(testMemory);
 
         when(memoryRepository.findById(1L)).thenReturn(Optional.of(testMemory));
         when(memoryConflictRepository.findByRelatedMemory(testMemory)).thenReturn(List.of(conflict));
@@ -261,12 +261,12 @@ class KnowledgeGraphServiceTest {
         memory2.setId(2L);
 
         MemoryConflict conflict1 = new MemoryConflict();
-        conflict1.setMemory(memory1);
-        conflict1.setRelatedMemory(memory2);
+        conflict1.setPrimaryMemory(memory1);
+        conflict1.setConflictingMemory(memory2);
 
         MemoryConflict conflict2 = new MemoryConflict();
-        conflict2.setMemory(memory2);
-        conflict2.setRelatedMemory(memory1);
+        conflict2.setPrimaryMemory(memory2);
+        conflict2.setConflictingMemory(memory1);
 
         when(memoryRepository.findAll()).thenReturn(List.of(memory1, memory2));
         when(memoryConflictRepository.findByMemory(memory1)).thenReturn(List.of(conflict1));

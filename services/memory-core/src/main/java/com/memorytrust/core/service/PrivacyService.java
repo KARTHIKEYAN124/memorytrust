@@ -257,11 +257,11 @@ public class PrivacyService {
         // Find conflict-related memories
         List<MemoryConflict> conflicts = memoryConflictRepository.findConflictsByMemoryId(memoryId);
         for (MemoryConflict conflict : conflicts) {
-            if (conflict.getPrimaryMemoryId() != null && !conflict.getPrimaryMemoryId().equals(memoryId)) {
-                derivedMemories.add(conflict.getPrimaryMemoryId());
+            if (conflict.getPrimaryMemory().getId() != null && !conflict.getPrimaryMemory().getId().equals(memoryId)) {
+                derivedMemories.add(conflict.getPrimaryMemory().getId());
             }
-            if (conflict.getConflictingMemoryId() != null && !conflict.getConflictingMemoryId().equals(memoryId)) {
-                derivedMemories.add(conflict.getConflictingMemoryId());
+            if (conflict.getConflictingMemory().getId() != null && !conflict.getConflictingMemory().getId().equals(memoryId)) {
+                derivedMemories.add(conflict.getConflictingMemory().getId());
             }
         }
 

@@ -119,7 +119,7 @@ public class DashboardService {
 
         float threatLevel = calculateThreatLevel(incidents);
         long anomalousAccessCount = incidents.stream()
-            .filter(i -> i.getType() == SecurityIncident.IncidentType.ANOMALOUS_ACCESS)
+            .filter(i -> i.getType() == SecurityIncident.IncidentType.SUSPICIOUS_PATTERN)
             .count();
         long unauthorizedAccessAttempts = incidents.stream()
             .filter(i -> i.getType() == SecurityIncident.IncidentType.UNAUTHORIZED_ACCESS)
@@ -318,7 +318,7 @@ public class DashboardService {
             .kafkaStatus("UP")
             .redisStatus("UP")
             .uptime(ManagementFactory.getRuntimeMXBean().getUptime())
-            .cpuUsage((float) ManagementFactory.getOperatingSystemMXBean().getProcessCpuUsage())
+            .cpuUsage(ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os ? (float) os.getProcessCpuLoad() : -1f)
             .memoryUsage(memoryUsage)
             .lastHealthCheck(LocalDateTime.now())
             .build();
@@ -365,7 +365,7 @@ public class DashboardService {
     private DashboardDTO.SecurityEvent toSecurityEvent(SecurityIncident incident) {
         return DashboardDTO.SecurityEvent.builder()
             .id(incident.getId())
-            .eventType(incident.getIncidentType().toString())
+            .eventType(incident.getType().toString())
             .affectedMemoryId(incident.getMemory() != null ? incident.getMemory().getId() : null)
             .severity(incident.getSeverity().toString())
             .occurredAt(incident.getCreatedAt())

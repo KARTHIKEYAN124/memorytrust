@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.KafkaTemplate;
+import com.memorytrust.core.service.ProvenanceService;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDateTime;
@@ -179,9 +180,9 @@ class MemoryRepairIntegrationTest {
         conflict.setPrimaryMemory(testMemory);
         conflict.setConflictingMemory(memory2);
         conflict.setWorkspaceId(workspace.getId());
-        conflict.setConflictType(MemoryConflict.ConflictType.CONSISTENCY_CHECK);
+        conflict.setConflictType(MemoryConflict.ConflictType.INCONSISTENT_FACTS);
         conflict.setSimilarityScore(0.8f);
-        conflict.setStatus(MemoryConflict.ConflictStatus.ACTIVE);
+        conflict.setStatus(MemoryConflict.ConflictStatus.UNRESOLVED);
         conflict = entityManager.persistAndFlush(conflict);
 
         // Execute
@@ -208,9 +209,9 @@ class MemoryRepairIntegrationTest {
         conflict.setPrimaryMemory(memory2);
         conflict.setConflictingMemory(testMemory);
         conflict.setWorkspaceId(workspace.getId());
-        conflict.setConflictType(MemoryConflict.ConflictType.CONSISTENCY_CHECK);
+        conflict.setConflictType(MemoryConflict.ConflictType.INCONSISTENT_FACTS);
         conflict.setSimilarityScore(0.8f);
-        conflict.setStatus(MemoryConflict.ConflictStatus.ACTIVE);
+        conflict.setStatus(MemoryConflict.ConflictStatus.UNRESOLVED);
         conflict = entityManager.persistAndFlush(conflict);
 
         // Execute
@@ -237,9 +238,9 @@ class MemoryRepairIntegrationTest {
         conflict.setPrimaryMemory(memory2);
         conflict.setConflictingMemory(testMemory);
         conflict.setWorkspaceId(workspace.getId());
-        conflict.setConflictType(MemoryConflict.ConflictType.CONSISTENCY_CHECK);
+        conflict.setConflictType(MemoryConflict.ConflictType.INCONSISTENT_FACTS);
         conflict.setSimilarityScore(0.8f);
-        conflict.setStatus(MemoryConflict.ConflictStatus.ACTIVE);
+        conflict.setStatus(MemoryConflict.ConflictStatus.UNRESOLVED);
         conflict = entityManager.persistAndFlush(conflict);
 
         // Execute
@@ -278,18 +279,18 @@ class MemoryRepairIntegrationTest {
         conflict1.setPrimaryMemory(testMemory);
         conflict1.setConflictingMemory(memory2);
         conflict1.setWorkspaceId(workspace.getId());
-        conflict1.setConflictType(MemoryConflict.ConflictType.CONSISTENCY_CHECK);
+        conflict1.setConflictType(MemoryConflict.ConflictType.INCONSISTENT_FACTS);
         conflict1.setSimilarityScore(0.8f);
-        conflict1.setStatus(MemoryConflict.ConflictStatus.ACTIVE);
+        conflict1.setStatus(MemoryConflict.ConflictStatus.UNRESOLVED);
         conflict1 = entityManager.persistAndFlush(conflict1);
 
         MemoryConflict conflict2 = new MemoryConflict();
         conflict2.setPrimaryMemory(memory2);
         conflict2.setConflictingMemory(testMemory);
         conflict2.setWorkspaceId(workspace.getId());
-        conflict2.setConflictType(MemoryConflict.ConflictType.CONSISTENCY_CHECK);
+        conflict2.setConflictType(MemoryConflict.ConflictType.INCONSISTENT_FACTS);
         conflict2.setSimilarityScore(0.8f);
-        conflict2.setStatus(MemoryConflict.ConflictStatus.ACTIVE);
+        conflict2.setStatus(MemoryConflict.ConflictStatus.UNRESOLVED);
         conflict2 = entityManager.persistAndFlush(conflict2);
 
         // Execute

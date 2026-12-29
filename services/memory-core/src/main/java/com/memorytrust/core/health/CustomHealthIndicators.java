@@ -242,7 +242,7 @@ public class CustomHealthIndicators {
                         .withDetail("warning", "Memory usage is above 85%")
                         .build();
                 } else if (memoryUsagePercent > 70) {
-                    return Health.degraded()
+                    return Health.status("DEGRADED")
                         .withDetails(details)
                         .withDetail("warning", "Memory usage is above 70%")
                         .build();
@@ -294,7 +294,7 @@ public class CustomHealthIndicators {
 
                 // Alert on low repair success rate
                 if (snapshot.getRepairSuccessRate() < 50) {
-                    return Health.degraded()
+                    return Health.status("DEGRADED")
                         .withDetails(details)
                         .withDetail("warning", "Repair success rate is below 50%")
                         .build();
@@ -378,7 +378,7 @@ public class CustomHealthIndicators {
                         .withDetails(details)
                         .build();
                 } else if (failedDependencies.size() == 1) {
-                    return Health.degraded()
+                    return Health.status("DEGRADED")
                         .withDetails(details)
                         .build();
                 } else {

@@ -127,7 +127,7 @@ class MemoryRepairServiceTest {
         previousVersion.setIsCurrentVersion(false);
 
         when(memoryVersionRepository.findByMemory(testMemory)).thenReturn(List.of(previousVersion));
-        when(memoryTrustAssessmentRepository.findByMemory(testMemory)).thenReturn(new ArrayList<>());
+        when(memoryTrustAssessmentRepository.findByMemoryIdOrderByCreatedDesc(testMemory.getId())).thenReturn(new ArrayList<>());
 
         // Execute
         List<MemoryRepairService.RepairCandidate> candidates = memoryRepairService.identifyRepairCandidates(testMemory);
@@ -143,7 +143,7 @@ class MemoryRepairServiceTest {
     void testIdentifyRepairCandidates_QuarantineStrategy() {
         // Setup
         when(memoryVersionRepository.findByMemory(testMemory)).thenReturn(new ArrayList<>());
-        when(memoryTrustAssessmentRepository.findByMemory(testMemory)).thenReturn(new ArrayList<>());
+        when(memoryTrustAssessmentRepository.findByMemoryIdOrderByCreatedDesc(testMemory.getId())).thenReturn(new ArrayList<>());
 
         // Execute
         List<MemoryRepairService.RepairCandidate> candidates = memoryRepairService.identifyRepairCandidates(testMemory);

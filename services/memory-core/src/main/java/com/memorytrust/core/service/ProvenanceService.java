@@ -102,7 +102,7 @@ public class ProvenanceService {
         event.setActor(actor);
         event.setActorType("SYSTEM");
         event.setActionDescription("Security incident detected: " + incidentType);
-        event.setEvidence(evidence);
+        if (evidence != null) event.getMetadata().put("evidence", evidence);
 
         event = provenanceEventRepository.save(event);
         publishProvenanceEvent(event);
@@ -207,7 +207,7 @@ public class ProvenanceService {
         event.setEventId(UUID.randomUUID().toString());
         event.setMemory(memory);
         event.setWorkspace(memory.getWorkspace());
-        event.setEventType(ProvenanceEvent.EventType.MEMORY_REPAIR_INITIATED);
+        event.setEventType(ProvenanceEvent.EventType.REPAIR_INITIATED);
         event.setActor(actor);
         event.setActorType("SYSTEM");
         event.setActionDescription("Memory repair initiated for memory: " + memory.getExternalId());
@@ -225,7 +225,7 @@ public class ProvenanceService {
         event.setEventId(UUID.randomUUID().toString());
         event.setMemory(memory);
         event.setWorkspace(memory.getWorkspace());
-        event.setEventType(ProvenanceEvent.EventType.MEMORY_REPAIR_INITIATED);
+        event.setEventType(ProvenanceEvent.EventType.REPAIR_INITIATED);
         event.setActor(approverId);
         event.setActorType("USER");
         event.setActionDescription("Memory repair approved for memory: " + memory.getExternalId());
@@ -243,7 +243,7 @@ public class ProvenanceService {
         event.setEventId(UUID.randomUUID().toString());
         event.setMemory(memory);
         event.setWorkspace(memory.getWorkspace());
-        event.setEventType(ProvenanceEvent.EventType.MEMORY_REPAIR_INITIATED);
+        event.setEventType(ProvenanceEvent.EventType.REPAIR_INITIATED);
         event.setActor(actor);
         event.setActorType("SYSTEM");
         event.setActionDescription("Memory repair applied for memory: " + memory.getExternalId());

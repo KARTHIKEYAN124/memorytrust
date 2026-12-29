@@ -26,7 +26,7 @@ public class SecurityController {
     @PostMapping("/incidents")
     public ResponseEntity<SecurityIncidentDTO> reportIncident(
             @Valid @RequestBody SecurityIncidentDTO.SecurityIncidentRequest request) {
-        log.info("Reporting security incident of type: {} with severity: {}", request.type, request.severity);
+        log.info("Reporting security incident of type: {} with severity: {}", request.getType(), request.getSeverity());
 
         SecurityIncident incident = memorySecurityService.reportIncident(request);
 

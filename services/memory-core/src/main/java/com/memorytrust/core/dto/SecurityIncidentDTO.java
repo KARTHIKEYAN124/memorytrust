@@ -28,6 +28,8 @@ public class SecurityIncidentDTO {
     private String detectionMethod;
     private String detectedBy;
     private Set<Long> affectedMemoryIds;
+    private String investigationNotes;
+    private String remediationSteps;
     private Boolean quarantineApplied;
     private LocalDateTime quarantineStartedAt;
     private LocalDateTime quarantineResolvedAt;
@@ -41,6 +43,7 @@ public class SecurityIncidentDTO {
     @Setter
     @Builder
     public static class SecurityIncidentRequest {
+        private Long memoryId;
         @NotNull(message = "Workspace ID is required")
         private Long workspaceId;
 

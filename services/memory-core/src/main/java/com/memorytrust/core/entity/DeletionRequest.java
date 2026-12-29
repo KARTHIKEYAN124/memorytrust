@@ -95,6 +95,9 @@ public class DeletionRequest {
     @Column
     private Integer retryCount;
 
+    @Transient
+    private Long itemsFailedCount;
+
     @Column(nullable = true)
     private LocalDateTime nextRetryAt;
 

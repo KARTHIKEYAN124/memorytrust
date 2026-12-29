@@ -32,24 +32,24 @@ public class MemorySecurityService {
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
     public SecurityIncident reportIncident(SecurityIncidentDTO.SecurityIncidentRequest request) {
-        log.info("Reporting security incident of type: {} with severity: {}", request.type, request.severity);
+        log.info("Reporting security incident of type: {} with severity: {}", request.getType(), request.getSeverity());
 
-        Workspace workspace = workspaceRepository.findById(request.workspaceId)
+        Workspace workspace = workspaceRepository.findById(request.getWorkspaceId())
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
 
         SecurityIncident incident = SecurityIncident.builder()
             .incidentId(UUID.randomUUID().toString())
-            .memory(request.memoryId() != null ? memoryRepository.findById(request.memoryId())
+            .memory(request.getMemoryId() != null ? memoryRepository.findById(request.getMemoryId())
                 .orElse(null) : null)
             .workspace(workspace)
-            .type(SecurityIncident.IncidentType.valueOf(request.type))
-            .severity(SecurityIncident.Severity.valueOf(request.severity))
+            .type(SecurityIncident.IncidentType.valueOf(request.getType()))
+            .severity(SecurityIncident.Severity.valueOf(request.getSeverity()))
             .status(SecurityIncident.IncidentStatus.OPEN)
-            .description(request.description)
-            .evidence(request.evidence)
-            .detectionMethod(request.detectionMethod)
-            .detectedBy(request.detectedBy)
-            .affectedMemoryIds(request.affectedMemoryIds)
+            .description(request.getDescription())
+            .evidence(request.getEvidence())
+            .detectionMethod(request.getDetectionMethod())
+            .detectedBy(request.getDetectedBy())
+            .affectedMemoryIds(request.getAffectedMemoryIds())
             .build();
 
         incident = securityIncidentRepository.save(incident);
@@ -128,7 +128,7 @@ public class MemorySecurityService {
         SecurityIncident incident = securityIncidentRepository.findByIncidentId(incidentId)
             .orElseThrow(() -> new ResourceNotFoundException("Incident not found"));
 
-        incident.markAsResolved(request.remediationSteps, request.remediatedBy);
+        incident.markAsResolved(request.getRemediationSteps(), request.getRemediatedBy());
         incident = securityIncidentRepository.save(incident);
 
         publishIncidentEvent(incident, "INCIDENT_RESOLVED");

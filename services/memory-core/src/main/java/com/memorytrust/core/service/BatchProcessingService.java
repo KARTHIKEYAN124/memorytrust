@@ -1,5 +1,7 @@
 package com.memorytrust.core.service;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import com.memorytrust.core.dto.MemoryDTO;
 import com.memorytrust.core.entity.Memory;
 import com.memorytrust.core.repository.MemoryRepository;

@@ -88,12 +88,12 @@ public class SecurityIncidentResponseService {
         // Create incident report
         IncidentReport report = new IncidentReport(
             incident.getIncidentId(),
-            incident.getSeverity(),
+            incident.getSeverity().name(),
             threatType,
             quarantinedMemories,
             affectedUsers,
             evidence,
-            incident.getDetectedAt()
+            incident.getCreatedAt()
         );
 
         // Notify administrators
@@ -167,7 +167,7 @@ public class SecurityIncidentResponseService {
             Map<String, Object> event = new HashMap<>();
             event.put("eventType", "SECURITY_INCIDENT_DETECTED");
             event.put("incidentId", incident.getIncidentId());
-            event.put("threatType", incident.getThreatType());
+            event.put("threatType", incident.getType().name());
             event.put("severity", incident.getSeverity());
             event.put("timestamp", LocalDateTime.now());
 
@@ -237,15 +237,15 @@ public class SecurityIncidentResponseService {
         LocalDateTime startDate = LocalDateTime.now().minusDays(withinDays);
 
         return securityIncidentRepository.findAll().stream()
-            .filter(incident -> incident.getDetectedAt().isAfter(startDate))
+            .filter(incident -> incident.getCreatedAt().isAfter(startDate))
             .map(incident -> new IncidentReport(
                 incident.getIncidentId(),
-                incident.getSeverity(),
-                incident.getThreatType(),
+                incident.getSeverity().name(),
+                incident.getType().name(),
                 Collections.emptyList(), // Would fetch affected memories
                 Collections.emptyList(), // Would fetch affected users
                 incident.getEvidence(),
-                incident.getDetectedAt()
+                incident.getCreatedAt()
             ))
             .collect(Collectors.toList());
     }

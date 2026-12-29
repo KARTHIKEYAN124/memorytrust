@@ -40,7 +40,7 @@ export default function MemoryDetailPage() {
             <CardBody className="text-center py-12">
               <AlertTriangle className="w-12 h-12 text-warning-600 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-slate-900 mb-2">Memory not found</h3>
-              <p className="text-slate-600 mb-6">The memory you're looking for doesn't exist</p>
+              <p className="text-slate-600 mb-6">The memory you&apos;re looking for doesn&apos;t exist</p>
               <Link href="/memories">
                 <Button variant="primary">Back to Memories</Button>
               </Link>

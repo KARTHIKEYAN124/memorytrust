@@ -129,7 +129,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @NoArgsConstructor
     @AllArgsConstructor
     @Getter
-    @Builder
+    @lombok.experimental.SuperBuilder
     public static class ErrorResponse {
         private String message;
         private Integer status;
@@ -141,7 +141,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @NoArgsConstructor
     @AllArgsConstructor
     @Getter
-    @Builder
+    @lombok.experimental.SuperBuilder
     public static class ValidationErrorResponse extends ErrorResponse {
         private Map<String, String> errors;
     }

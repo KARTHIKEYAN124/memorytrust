@@ -55,11 +55,11 @@ public class JwtTokenProvider {
     public String extractUsername(String token) {
         try {
             SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-            return Jwts.parserBuilder()
-                .setSigningKey(key)
+            return Jwts.parser()
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token)
-                .getBody()
+                .parseSignedClaims(token)
+                .getPayload()
                 .getSubject();
         } catch (JwtException e) {
             log.debug("Failed to extract username from token", e);
@@ -70,11 +70,11 @@ public class JwtTokenProvider {
     public Long extractUserId(String token) {
         try {
             SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-            return Jwts.parserBuilder()
-                .setSigningKey(key)
+            return Jwts.parser()
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token)
-                .getBody()
+                .parseSignedClaims(token)
+                .getPayload()
                 .get("userId", Long.class);
         } catch (JwtException e) {
             log.debug("Failed to extract userId from token", e);
@@ -85,11 +85,11 @@ public class JwtTokenProvider {
     public String extractRole(String token) {
         try {
             SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-            return Jwts.parserBuilder()
-                .setSigningKey(key)
+            return Jwts.parser()
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token)
-                .getBody()
+                .parseSignedClaims(token)
+                .getPayload()
                 .get("role", String.class);
         } catch (JwtException e) {
             log.debug("Failed to extract role from token", e);
@@ -100,10 +100,10 @@ public class JwtTokenProvider {
     public boolean validateToken(String token) {
         try {
             SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-            Jwts.parserBuilder()
-                .setSigningKey(key)
+            Jwts.parser()
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token);
+                .parseSignedClaims(token);
             return true;
         } catch (ExpiredJwtException e) {
             log.debug("JWT token is expired: {}", e.getMessage());
@@ -126,11 +126,11 @@ public class JwtTokenProvider {
     public Claims extractAllClaims(String token) {
         try {
             SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
-            return Jwts.parserBuilder()
-                .setSigningKey(key)
+            return Jwts.parser()
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token)
-                .getBody();
+                .parseSignedClaims(token)
+                .getPayload();
         } catch (JwtException e) {
             log.debug("Failed to extract claims from token", e);
             return null;

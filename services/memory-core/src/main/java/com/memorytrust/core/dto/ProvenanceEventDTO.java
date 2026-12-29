@@ -18,6 +18,13 @@ public class ProvenanceEventDTO {
     private Long workspaceId;
     private String eventType;
     private String actor;
+    private String actorType;
+    private String sourceContext;
+    private java.util.Map<String, String> metadata;
+    private String oldValue;
+    private String newValue;
+    private Boolean isVerified;
+    private String verificationMethod;
     private String actionDescription;
     private LocalDateTime createdAt;
 }

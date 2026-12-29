@@ -16,6 +16,7 @@ import java.util.*;
     @Index(name = "idx_si_status", columnList = "status"),
     @Index(name = "idx_si_created_at", columnList = "created_at")
 })
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
@@ -49,6 +50,7 @@ public class SecurityIncident {
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
+    @Builder.Default
     private IncidentStatus status = IncidentStatus.OPEN;
 
     @Column(columnDefinition = "TEXT", nullable = false)
@@ -66,12 +68,14 @@ public class SecurityIncident {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "incident_affected_memories", joinColumns = @JoinColumn(name = "incident_id"))
     @Column(name = "memory_id")
+    @Builder.Default
     private Set<Long> affectedMemoryIds = new HashSet<>();
 
     @Column(columnDefinition = "TEXT")
     private String remediationSteps;
 
     @Column(nullable = false)
+    @Builder.Default
     private Boolean quarantineApplied = false;
 
     @Column

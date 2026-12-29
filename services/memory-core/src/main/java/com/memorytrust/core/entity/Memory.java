@@ -17,6 +17,7 @@ import java.util.*;
     @Index(name = "idx_memory_expires_at", columnList = "expires_at"),
     @Index(name = "idx_memory_content_hash", columnList = "content_hash")
 })
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
@@ -50,17 +51,21 @@ public class Memory {
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
+    @Builder.Default
     private MemoryStatus status = MemoryStatus.CANDIDATE;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
+    @Builder.Default
     private MemoryCategory category = MemoryCategory.GENERAL;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
+    @Builder.Default
     private MemoryTrustLevel trustLevel = MemoryTrustLevel.UNVERIFIED;
 
     @Column(nullable = false)
+    @Builder.Default
     private Float trustScore = 0.0f;
 
     @Column(columnDefinition = "vector(1536)")
@@ -78,21 +83,26 @@ public class Memory {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "memory_tags", joinColumns = @JoinColumn(name = "memory_id"))
     @Column(name = "tag")
+    @Builder.Default
     private Set<String> tags = new HashSet<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "memory_metadata", joinColumns = @JoinColumn(name = "memory_id"))
     @MapKeyColumn(name = "key")
     @Column(name = "value")
+    @Builder.Default
     private Map<String, String> metadata = new HashMap<>();
 
     @OneToMany(mappedBy = "memory", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
     private List<MemoryVersion> versions = new ArrayList<>();
 
     @OneToMany(mappedBy = "memory", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
     private List<MemoryTrustAssessment> trustAssessments = new ArrayList<>();
 
     @OneToMany(mappedBy = "memory", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
     private List<SecurityIncident> securityIncidents = new ArrayList<>();
 
     @CreationTimestamp

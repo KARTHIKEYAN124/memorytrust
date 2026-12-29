@@ -250,7 +250,7 @@ public class CacheStrategyService {
         long l1SizeApprox = l1Cache.size() * 1024; // Approximate
         Map<String, Object> l2Info = new HashMap<>();
         try {
-            Long dbSize = redisTemplate.execute(conn -> conn.dbSize());
+            Long dbSize = redisTemplate.execute((org.springframework.data.redis.core.RedisCallback<Long>) conn -> conn.serverCommands().dbSize());
             l2Info.put("key_count", dbSize != null ? dbSize : 0);
         } catch (Exception e) {
             l2Info.put("error", "Failed to get Redis stats");

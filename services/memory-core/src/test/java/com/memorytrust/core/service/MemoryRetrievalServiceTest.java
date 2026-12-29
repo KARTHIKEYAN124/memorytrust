@@ -202,7 +202,7 @@ class MemoryRetrievalServiceTest {
         event.setActor("system");
         events.add(event);
 
-        when(provenanceEventRepository.findByMemoryId(1L)).thenReturn(events);
+        when(provenanceEventRepository.findByMemoryIdOrderByCreatedDesc(1L)).thenReturn(events);
 
         List<ProvenanceEvent> result = memoryRetrievalService.getMemoryAuditTrail(1L);
 

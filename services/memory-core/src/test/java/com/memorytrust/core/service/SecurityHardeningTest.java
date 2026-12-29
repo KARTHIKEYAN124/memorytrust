@@ -45,7 +45,7 @@ public class SecurityHardeningTest {
     public void testCryptoServiceInitialization() {
         Map<String, Object> status = cryptoService.getCryptoStatus();
         assertThat(status.get("initialized")).isEqualTo(true);
-        assertThat(status.get("activeKeyCount")).isGreaterThan(0L);
+        assertThat(((Number) status.get("activeKeyCount")).longValue()).isGreaterThan(0L);
     }
 
     @Test
@@ -118,7 +118,7 @@ public class SecurityHardeningTest {
     public void testKeyRotation() {
         cryptoService.generateNewMasterKey();
         Map<String, Object> status = cryptoService.getCryptoStatus();
-        assertThat(status.get("totalKeyVersions")).isGreaterThan(0L);
+        assertThat(((Number) status.get("totalKeyVersions")).longValue()).isGreaterThan(0L);
     }
 
     // ==================== AUDIT LOGGING TESTS ====================
@@ -218,11 +218,10 @@ public class SecurityHardeningTest {
                 "/api/auth", "LOGIN", "FAILED");
         }
 
-        SecurityAuditService.AuditEvent alert = (SecurityAuditService.AuditEvent)
+        IntrusionDetectionService.AnomalyAlert alert =
             idsService.detectBruteForceAttack("attacker");
 
-        // Should detect brute force pattern
-        assertThat(true).isTrue();
+        assertThat(alert).isNotNull();
     }
 
     @Test
@@ -339,7 +338,7 @@ public class SecurityHardeningTest {
         }
 
         Map<String, Object> status = cryptoService.getCryptoStatus();
-        assertThat(status.get("totalAuditedOperations")).isGreaterThan(0L);
+        assertThat(((Number) status.get("totalAuditedOperations")).longValue()).isGreaterThan(0L);
     }
 
     @Test

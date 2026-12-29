@@ -79,7 +79,7 @@ public class KnowledgeGraphService {
                 conflict.setWorkspaceId(source.getWorkspace().getId());
                 conflict.setConflictType(mapRelationshipTypeToConflict(relationshipType));
                 conflict.setSimilarityScore(0.5f);
-                conflict.setStatus(MemoryConflict.ConflictStatus.ACTIVE);
+                conflict.setStatus(MemoryConflict.ConflictStatus.UNRESOLVED);
                 memoryConflictRepository.save(conflict);
             }
         } catch (Exception e) {
@@ -191,7 +191,7 @@ public class KnowledgeGraphService {
             List<MemoryConflict> dependents = memoryConflictRepository.findByRelatedMemory(corruptedMemory);
 
             for (MemoryConflict conflict : dependents) {
-                Memory dependent = conflict.getMemory();
+                Memory dependent = conflict.getPrimaryMemory();
 
                 if (dependent.getStatus() == Memory.MemoryStatus.ACTIVE) {
                     dependent.setStatus(Memory.MemoryStatus.CONTESTED);
@@ -323,12 +323,12 @@ public class KnowledgeGraphService {
      */
     private MemoryConflict.ConflictType mapRelationshipTypeToConflict(String relationshipType) {
         return switch (relationshipType.toLowerCase()) {
-            case "contradicts" -> MemoryConflict.ConflictType.CONTRADICTION;
-            case "conflicts_with" -> MemoryConflict.ConflictType.CONTRADICTION;
-            case "supersedes" -> MemoryConflict.ConflictType.VERSION_CONFLICT;
-            case "refines" -> MemoryConflict.ConflictType.VERSION_CONFLICT;
-            case "depends_on" -> MemoryConflict.ConflictType.CONSISTENCY_CHECK;
-            default -> MemoryConflict.ConflictType.CONSISTENCY_CHECK;
+            case "contradicts" -> MemoryConflict.ConflictType.DIRECT_CONTRADICTION;
+            case "conflicts_with" -> MemoryConflict.ConflictType.DIRECT_CONTRADICTION;
+            case "supersedes" -> MemoryConflict.ConflictType.VERSION_MISMATCH;
+            case "refines" -> MemoryConflict.ConflictType.VERSION_MISMATCH;
+            case "depends_on" -> MemoryConflict.ConflictType.INCONSISTENT_FACTS;
+            default -> MemoryConflict.ConflictType.INCONSISTENT_FACTS;
         };
     }
 

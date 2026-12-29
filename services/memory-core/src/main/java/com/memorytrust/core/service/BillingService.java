@@ -59,6 +59,11 @@ public class BillingService {
         Optional<Subscription> findByStripeSubscriptionId(String id);
     }
 
+    public interface RefundRepository { Refund save(Refund refund); }
+
+    @Autowired
+    private RefundRepository refundRepository;
+
     public interface PaymentRepository {
         Payment save(Payment payment);
         Optional<Payment> findByStripeChargeId(String id);
@@ -299,8 +304,7 @@ public class BillingService {
         );
 
         // Save refund
-        RefundRepository refundRepo = null; // Injected via autowire
-        // refundRepo.save(refund);
+        refundRepository.save(refund);
 
         // Reverse revenue recognition if needed
         if (originalPayment.getInvoiceId() != null) {
@@ -514,7 +518,7 @@ public class BillingService {
         List<Credit> credits = null; // creditRepository.findByTenantIdAndUnused(tenantId);
 
         double appliedCredit = 0.0;
-        for (Credit credit : credits != null ? credits : List.of()) {
+        for (Credit credit : credits != null ? credits : List.<Credit>of()) {
             if (credit.getAmountRemaining() >= invoice.getTotal()) {
                 // Apply full credit to invoice
                 invoice.setDiscountAmount(invoice.getTotal());
@@ -944,6 +948,7 @@ public class BillingService {
     }
 
     public static class Payment {
+        public UUID getId() { return id; }
         private UUID id, tenantId, invoiceId;
         private double amount;
         private String provider, stripeChargeId, status;
@@ -966,6 +971,7 @@ public class BillingService {
     }
 
     public static class Refund {
+        public UUID getId() { return id; }
         private UUID id, paymentId;
         private double amount;
         private String reason, status;

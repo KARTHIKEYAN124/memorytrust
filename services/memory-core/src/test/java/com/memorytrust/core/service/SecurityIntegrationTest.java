@@ -51,7 +51,7 @@ class SecurityIntegrationTest {
         threatAnalyzer = new ThreatAnalyzer();
         securityService = new AdvancedSecurityService(auditLogRepository, threatAnalyzer, rateLimiter);
         org.springframework.kafka.core.KafkaTemplate<String, Object> kafkaTemplate =
-            new org.springframework.kafka.core.KafkaTemplate<>();
+            org.mockito.Mockito.mock(org.springframework.kafka.core.KafkaTemplate.class);
         incidentResponse = new SecurityIncidentResponseService(securityIncidentRepository, memoryRepository,
             auditLogRepository, kafkaTemplate);
     }

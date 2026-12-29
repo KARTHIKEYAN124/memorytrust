@@ -116,7 +116,7 @@ public class PrometheusMetricsService {
         apiLatencyTimer = Timer.builder("memorytrust_api_latency")
             .description("API request latency in milliseconds")
             .publishPercentiles(0.5, 0.95, 0.99)
-            .record(10, TimeUnit.MILLISECONDS) // Initialize with baseline
+
             .register(meterRegistry);
 
         apiLatencySummary = DistributionSummary.builder("memorytrust_api_latency_summary")

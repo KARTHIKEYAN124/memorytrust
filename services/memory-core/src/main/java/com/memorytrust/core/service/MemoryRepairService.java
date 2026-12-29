@@ -132,7 +132,7 @@ public class MemoryRepairService {
             log.debug("Added QUARANTINE_AFFECTED candidate");
 
             // Strategy 3: Recalculate trust score if assessment available
-            List<MemoryTrustAssessment> assessments = memoryTrustAssessmentRepository.findByMemory(memory);
+            List<MemoryTrustAssessment> assessments = memoryTrustAssessmentRepository.findByMemoryIdOrderByCreatedDesc(memory.getId());
             if (!assessments.isEmpty()) {
                 RepairCandidate recalculateCandidate = new RepairCandidate();
                 recalculateCandidate.strategy = RepairJob.RepairStrategy.RECALCULATE_TRUST;
@@ -227,7 +227,7 @@ public class MemoryRepairService {
                 memory.getContentHash(),
                 "Repair via job: " + repairJob.getJobId(),
                 executedBy,
-                (memoryVersionRepository.findMaxVersionNumberForMemory(memory.getId()) + 1).intValue()
+                Math.toIntExact(memoryVersionRepository.findMaxVersionNumberForMemory(memory.getId()) + 1)
             );
             backupVersion.setChangeType(MemoryVersion.ChangeType.REPAIR);
             memoryVersionRepository.save(backupVersion);

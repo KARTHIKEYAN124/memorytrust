@@ -169,7 +169,7 @@ public class HumanReviewService {
         summary.append("Content Preview: ").append(truncateContent(memory.getContent(), 300)).append("\n");
 
         // Find related conflicts
-        int conflictCount = (int) memoryConflictRepository.findByMemoryId(itemId).size();
+        int conflictCount = (int) memoryConflictRepository.findConflictsByMemoryId(itemId).size();
         summary.append("Related Conflicts: ").append(conflictCount).append("\n");
 
         return summary.toString();
@@ -180,10 +180,10 @@ public class HumanReviewService {
             .orElseThrow(() -> new ResourceNotFoundException("Conflict not found"));
 
         summary.append("Conflict ID: ").append(conflict.getId()).append("\n");
-        summary.append("Primary Memory ID: ").append(conflict.getPrimaryMemoryId()).append("\n");
-        summary.append("Conflicting Memory ID: ").append(conflict.getConflictingMemoryId()).append("\n");
+        summary.append("Primary Memory ID: ").append(conflict.getPrimaryMemory().getId()).append("\n");
+        summary.append("Conflicting Memory ID: ").append(conflict.getConflictingMemory().getId()).append("\n");
         summary.append("Conflict Type: ").append(conflict.getConflictType()).append("\n");
-        summary.append("Severity: ").append(conflict.getSeverity()).append("\n");
+        summary.append("Status: ").append(conflict.getStatus()).append("\n");
         summary.append("Description: ").append(truncateContent(conflict.getDescription(), 300)).append("\n");
         summary.append("Detected At: ").append(conflict.getDetectedAt()).append("\n");
 

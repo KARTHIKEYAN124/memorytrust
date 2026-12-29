@@ -247,7 +247,7 @@ public class PerformanceOptimizationService {
     public List<Map<String, Object>> getSlowQueries(long thresholdMs) {
         return queryStats.entrySet().stream()
                 .filter(e -> e.getValue().getAverageExecutionTime() > thresholdMs)
-                .map(e -> Map.of(
+                .map(e -> Map.<String, Object>of(
                         "querySignature", e.getKey(),
                         "averageTime", e.getValue().getAverageExecutionTime(),
                         "maxTime", e.getValue().getMaxExecutionTime(),
