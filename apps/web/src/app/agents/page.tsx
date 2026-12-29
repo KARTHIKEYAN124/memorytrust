@@ -17,7 +17,7 @@ export default function AgentsPage() {
   const createAgent = useCreateAgent();
 
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, 'primary' | 'success' | 'warning' | 'danger'> = {
+    const variants: Record<string, 'primary' | 'success' | 'warning' | 'danger' | 'slate'> = {
       active: 'success',
       inactive: 'slate',
       suspended: 'danger',

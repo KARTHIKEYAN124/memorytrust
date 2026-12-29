@@ -12,7 +12,8 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const { data: settings, isLoading } = useUserSettings();
   const updateSettings = useUpdateUserSettings();
-  const [formData, setFormData] = useState(settings);
+  const [draft, setFormData] = useState<typeof settings>();
+  const formData = draft ?? settings;
 
   const handleSave = async () => {
     if (formData) {
@@ -34,6 +35,8 @@ export default function SettingsPage() {
       </div>
     );
   }
+
+  if (!formData) return <p role="alert">Unable to load settings.</p>;
 
   return (
     <div className="min-h-screen bg-slate-50">

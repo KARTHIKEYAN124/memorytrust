@@ -28,6 +28,7 @@ export const useLogin = () => {
   return useMutation({
     mutationFn: async (credentials: LoginRequest) => {
       const { data } = await apiClient.post<ApiResponse<AuthResponse>>('/api/v1/auth/login', credentials);
+      if (!data.data?.token) throw new Error('Missing authentication token');
       return data.data;
     },
   });
@@ -37,6 +38,7 @@ export const useRegister = () => {
   return useMutation({
     mutationFn: async (data: RegisterRequest) => {
       const { data: response } = await apiClient.post<ApiResponse<AuthResponse>>('/api/v1/auth/register', data);
+      if (!response.data?.token) throw new Error('Missing authentication token');
       return response.data;
     },
   });

@@ -18,8 +18,8 @@ import java.util.*;
 @AllArgsConstructor
 @Getter
 @Setter
-@EqualsAndHashCode(exclude = {"organization", "users", "memories", "agents"})
-@ToString(exclude = {"organization", "users", "memories", "agents"})
+@EqualsAndHashCode(exclude = {"organization", "users", "memories", "agentIds"})
+@ToString(exclude = {"organization", "users", "memories", "agentIds"})
 public class Workspace {
 
     @Id

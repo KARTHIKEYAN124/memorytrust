@@ -1,9 +1,5 @@
 package com.memorytrust.core.service;
 
-import com.memorytrust.core.entity.Tenant;
-import com.memorytrust.core.entity.User;
-import com.memorytrust.core.repository.TenantRepository;
-import com.memorytrust.core.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,8 +24,45 @@ import java.util.stream.Collectors;
  * @since 2024-12-29
  */
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "memorytrust.onboarding.enabled", havingValue = "true")
 @Transactional
 public class OnboardingService {
+
+    @lombok.Getter
+    @lombok.Setter
+    public static class Tenant {
+        private UUID id;
+        private String name, tier, status;
+        private LocalDateTime createdAt;
+        private Map<String, Object> configuration;
+    }
+
+    @lombok.Getter
+    @lombok.Setter
+    public static class TenantAdmin {
+        private UUID id, tenantId;
+        private String email, name, role;
+        private LocalDateTime createdAt;
+    }
+
+    public interface TenantRepository {
+        Tenant save(Tenant tenant);
+        Optional<Tenant> findById(UUID id);
+    }
+
+    public interface TenantAdminRepository {
+        TenantAdmin save(TenantAdmin admin);
+        Optional<TenantAdmin> findByTenantIdAndRole(UUID tenantId, String role);
+    }
+
+    public interface ApiKeyService {
+        String generateApiKey(UUID tenantId);
+    }
+
+    public interface EmailService {
+        void sendEmail(String recipient, String subject, String body);
+    }
+
 
     private static final Logger logger = LoggerFactory.getLogger(OnboardingService.class);
 
@@ -37,7 +70,7 @@ public class OnboardingService {
     private TenantRepository tenantRepository;
 
     @Autowired
-    private UserRepository userRepository;
+    private TenantAdminRepository userRepository;
 
     @Autowired
     private ApiKeyService apiKeyService;
@@ -46,7 +79,7 @@ public class OnboardingService {
     private EmailService emailService;
 
     @Autowired
-    private EventPublisher eventPublisher;
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
      * Onboarding checklist items
@@ -97,7 +130,7 @@ public class OnboardingService {
         logger.info("Created tenant: {}", tenant.getId());
 
         // 2. Create admin user
-        User adminUser = new User();
+        TenantAdmin adminUser = new TenantAdmin();
         adminUser.setId(UUID.randomUUID());
         adminUser.setTenantId(tenant.getId());
         adminUser.setEmail(request.getAdminEmail());
@@ -189,7 +222,7 @@ public class OnboardingService {
             tenantRepository.save(tenant);
 
             // Send congratulations email
-            User admin = userRepository.findByTenantIdAndRole(tenantId, "ADMIN")
+            TenantAdmin admin = userRepository.findByTenantIdAndRole(tenantId, "ADMIN")
                 .stream().findFirst().orElse(null);
             if (admin != null) {
                 sendOnboardingCompleteEmail(admin, tenant);
@@ -273,7 +306,7 @@ public class OnboardingService {
     /**
      * Send welcome email to new customer
      */
-    private void sendWelcomeEmail(User user, Tenant tenant, String apiKey) {
+    private void sendWelcomeEmail(TenantAdmin user, Tenant tenant, String apiKey) {
         String subject = "Welcome to MemoryTrust!";
         String template = """
             Hi {name},
@@ -311,7 +344,7 @@ public class OnboardingService {
     /**
      * Send onboarding completion email
      */
-    private void sendOnboardingCompleteEmail(User user, Tenant tenant) {
+    private void sendOnboardingCompleteEmail(TenantAdmin user, Tenant tenant) {
         String subject = "🎉 You're all set with MemoryTrust!";
         String content = String.format("""
             Hi %s,

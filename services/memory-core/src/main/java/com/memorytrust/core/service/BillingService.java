@@ -26,8 +26,44 @@ import java.util.*;
  * @since 2024-12-29
  */
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "memorytrust.billing.enabled", havingValue = "true")
 @Transactional
 public class BillingService {
+
+    public interface UsageAnalyticsService {
+        UsageMetrics getMonthlyUsage(UUID tenantId, YearMonth month);
+    }
+
+    @lombok.Value
+    public static class UsageMetrics {
+        long totalMemoriesCreated;
+        long totalApiCalls;
+    }
+
+    public interface StripeIntegration {
+        void syncInvoice(Invoice invoice);
+        String createSubscription(String customerId, String tier, double price);
+        void updateSubscriptionTier(String subscriptionId, String tier);
+        void cancelSubscription(String subscriptionId);
+    }
+
+    public interface InvoiceRepository {
+        Invoice save(Invoice invoice);
+        Optional<Invoice> findById(UUID id);
+        Optional<Invoice> findByStripePaymentIntentId(String id);
+    }
+
+    public interface SubscriptionRepository {
+        Subscription save(Subscription subscription);
+        Optional<Subscription> findLatestByTenantId(UUID id);
+        Optional<Subscription> findByStripeSubscriptionId(String id);
+    }
+
+    public interface PaymentRepository {
+        Payment save(Payment payment);
+        Optional<Payment> findByStripeChargeId(String id);
+    }
+
 
     private static final Logger logger = LoggerFactory.getLogger(BillingService.class);
 
@@ -47,7 +83,7 @@ public class BillingService {
     private PaymentRepository paymentRepository;
 
     @Autowired
-    private EventPublisher eventPublisher;
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Value("${stripe.api.key}")
     private String stripeApiKey;
