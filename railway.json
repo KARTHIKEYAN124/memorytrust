@@ -1,0 +1,29 @@
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE"
+  },
+  "deploy": {
+    "numReplicas": 2,
+    "startCommand": "",
+    "restartPolicyMaxRetries": 5,
+    "restartPolicyWindowSeconds": 600,
+    "healthchecks": {
+      "liveness": {
+        "initialDelaySeconds": 30,
+        "periodSeconds": 10,
+        "timeoutSeconds": 5,
+        "failureThreshold": 3,
+        "command": ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      }
+    }
+  },
+  "plugins": [
+    {
+      "source": "https://github.com/railwayapp/railway-plugins/tree/main/plugins/postgres"
+    },
+    {
+      "source": "https://github.com/railwayapp/railway-plugins/tree/main/plugins/redis"
+    }
+  ]
+}
