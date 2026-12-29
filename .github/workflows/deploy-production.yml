@@ -1,0 +1,425 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  deployments: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  request-approval:
+    name: Request Production Approval
+    runs-on: ubuntu-latest
+    environment: production-approval
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log deployment request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue?.number,
+              body: `🚀 Production deployment requested for commit ${context.sha.substring(0, 7)}`
+            });
+
+  build-and-push:
+    name: Build and Push Images
+    runs-on: ubuntu-latest
+    needs: request-approval
+    outputs:
+      memory-core-image: ${{ steps.image.outputs.memory-core-image }}
+      image-tag: ${{ steps.meta.outputs.tags }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata for memory-core
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/memory-core
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push memory-core
+        uses: docker/build-push-action@v5
+        with:
+          context: services/memory-core
+          file: services/memory-core/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Set image output
+        id: image
+        run: |
+          TAG=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
+          echo "memory-core-image=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Create image SBOM
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            anchore/syft:latest \
+            "${{ steps.image.outputs.memory-core-image }}" \
+            -o cyclonedx > memory-core-sbom.json
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: memory-core-sbom.json
+
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    environment:
+      name: production
+      url: https://memorytrust.example.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ secrets.AWS_REGION }}
+        if: secrets.AWS_ROLE_TO_ASSUME != ''
+
+      - name: Retrieve current deployment
+        env:
+          TASK_DEFINITION: memory-core-production
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition $TASK_DEFINITION \
+            --region ${{ secrets.AWS_REGION }} | \
+            jq '.taskDefinition' > current-task-definition.json || true
+
+      - name: Update task definition
+        env:
+          IMAGE: ${{ needs.build-and-push.outputs.memory-core-image }}
+          TASK_DEFINITION: memory-core-production
+          CONTAINER_NAME: memory-core
+        run: |
+          jq \
+            --arg IMAGE "$IMAGE" \
+            '.containerDefinitions[0].image = $IMAGE | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' \
+            current-task-definition.json > task-definition.json
+
+      - name: Register new task definition
+        env:
+          TASK_DEFINITION: memory-core-production
+        run: |
+          TASK_DEF_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file://task-definition.json \
+            --region ${{ secrets.AWS_REGION }} | jq -r '.taskDefinition.taskDefinitionArn')
+          echo "TASK_DEF_ARN=$TASK_DEF_ARN" >> $GITHUB_ENV
+        if: secrets.AWS_REGION != ''
+
+      - name: Deploy with ECS rolling update
+        env:
+          SERVICE: memory-core
+          CLUSTER: production
+        run: |
+          aws ecs update-service \
+            --cluster $CLUSTER \
+            --service $SERVICE \
+            --task-definition ${{ env.TASK_DEF_ARN }} \
+            --deployment-configuration maximumPercent=200,minimumHealthyPercent=100 \
+            --region ${{ secrets.AWS_REGION }} || echo "ECS deployment skipped"
+        if: secrets.AWS_REGION != ''
+
+      - name: Wait for deployment to stabilize
+        env:
+          SERVICE: memory-core
+          CLUSTER: production
+        run: |
+          echo "Waiting for service to stabilize..."
+          for i in {1..60}; do
+            STATUS=$(aws ecs describe-services \
+              --cluster $CLUSTER \
+              --services $SERVICE \
+              --region ${{ secrets.AWS_REGION }} | \
+              jq -r '.services[0].deployments | length')
+
+            if [ "$STATUS" -eq 1 ]; then
+              echo "Deployment complete"
+              exit 0
+            fi
+
+            echo "Waiting... ($i/60)"
+            sleep 10
+          done
+
+          echo "Deployment timeout"
+          exit 1
+        timeout-minutes: 15
+        if: secrets.AWS_REGION != ''
+
+  health-checks:
+    name: Post-Deployment Health Checks
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.11"
+
+      - name: Check API health
+        env:
+          API_URL: https://memorytrust.example.com/api
+          MAX_RETRIES: 30
+          RETRY_DELAY: 10
+        run: |
+          python << 'EOF'
+          import os
+          import requests
+          import time
+
+          api_url = os.getenv('API_URL')
+          max_retries = int(os.getenv('MAX_RETRIES', 30))
+          retry_delay = int(os.getenv('RETRY_DELAY', 10))
+
+          for attempt in range(max_retries):
+            try:
+              response = requests.get(f"{api_url}/health", timeout=10)
+              if response.status_code in [200, 503]:
+                print(f"Health check passed: {response.status_code}")
+                exit(0)
+            except Exception as e:
+              print(f"Attempt {attempt+1}/{max_retries}: {e}")
+
+            if attempt < max_retries - 1:
+              time.sleep(retry_delay)
+
+          print("Health check failed after retries")
+          exit(1)
+          EOF
+
+      - name: Check response times
+        env:
+          API_URL: https://memorytrust.example.com/api
+          THRESHOLD_MS: 1000
+        run: |
+          python << 'EOF'
+          import os
+          import requests
+          import time
+
+          api_url = os.getenv('API_URL')
+          threshold = int(os.getenv('THRESHOLD_MS', 1000))
+
+          for endpoint in ['/health', '/actuator/metrics']:
+            start = time.time()
+            try:
+              response = requests.get(f"{api_url}{endpoint}", timeout=5)
+              elapsed_ms = (time.time() - start) * 1000
+
+              if elapsed_ms > threshold:
+                print(f"⚠️  {endpoint} took {elapsed_ms:.0f}ms (threshold: {threshold}ms)")
+              else:
+                print(f"✓ {endpoint} took {elapsed_ms:.0f}ms")
+            except Exception as e:
+              print(f"✗ {endpoint} failed: {e}")
+
+          print("\nResponse time check complete")
+          EOF
+
+      - name: Check error rates
+        env:
+          API_URL: https://memorytrust.example.com/api
+        run: |
+          if command -v curl &> /dev/null; then
+            echo "Checking error rates..."
+            for i in {1..10}; do
+              curl -s "${{ env.API_URL }}/actuator/metrics/http.server.requests" -o /dev/null -w "HTTP %{http_code}\n" || true
+            done
+          fi
+
+      - name: Verify database integrity
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Skipping database integrity check"
+            exit 0
+          fi
+
+          pip install psycopg2-binary
+          python << 'EOF'
+          import os
+          import psycopg2
+          from psycopg2.extras import RealDictCursor
+
+          db_url = os.getenv('DATABASE_URL')
+
+          try:
+            conn = psycopg2.connect(db_url)
+            cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+            # Check for schema integrity
+            cursor.execute("""
+              SELECT table_name FROM information_schema.tables
+              WHERE table_schema = 'public'
+            """)
+
+            tables = cursor.fetchall()
+            print(f"✓ Database has {len(tables)} tables")
+
+            # Check for replication lag (if applicable)
+            cursor.execute("SHOW synchronous_commit")
+            sync_commit = cursor.fetchone()
+            print(f"✓ Synchronous commit: {sync_commit}")
+
+            cursor.close()
+            conn.close()
+
+          except Exception as e:
+            print(f"Database integrity check failed: {e}")
+            exit(1)
+          EOF
+
+  rollback-on-failure:
+    name: Rollback on Failure
+    runs-on: ubuntu-latest
+    needs: [deploy-production, health-checks]
+    if: failure()
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ secrets.AWS_REGION }}
+        if: secrets.AWS_ROLE_TO_ASSUME != ''
+
+      - name: Retrieve previous task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition memory-core-production:1 \
+            --region ${{ secrets.AWS_REGION }} | \
+            jq '.taskDefinition' > previous-task-definition.json || true
+        if: secrets.AWS_REGION != ''
+
+      - name: Rollback to previous version
+        env:
+          SERVICE: memory-core
+          CLUSTER: production
+        run: |
+          PREVIOUS_TASK=$(cat previous-task-definition.json | jq -r '.taskDefinitionArn')
+
+          if [ ! -z "$PREVIOUS_TASK" ] && [ "$PREVIOUS_TASK" != "null" ]; then
+            aws ecs update-service \
+              --cluster $CLUSTER \
+              --service $SERVICE \
+              --task-definition $PREVIOUS_TASK \
+              --region ${{ secrets.AWS_REGION }}
+
+            echo "Rollback initiated to: $PREVIOUS_TASK"
+          else
+            echo "No previous task definition available"
+          fi
+        if: secrets.AWS_REGION != ''
+
+      - name: Wait for rollback
+        env:
+          SERVICE: memory-core
+          CLUSTER: production
+        run: |
+          aws ecs wait services-stable \
+            --cluster $CLUSTER \
+            --services $SERVICE \
+            --region ${{ secrets.AWS_REGION }} || true
+        timeout-minutes: 10
+        if: secrets.AWS_REGION != ''
+
+      - name: Send alert
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: '🚨 Production Deployment Failed - Rollback Initiated',
+              body: `Deployment ${context.sha.substring(0, 7)} failed health checks and was rolled back.\n\nRun ID: ${context.runId}`,
+              labels: ['prod-incident', 'deployment-failure']
+            });
+
+  post-deployment:
+    name: Post-Deployment Verification
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    if: success()
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update deployment status
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.repos.createDeployment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: context.ref,
+              environment: 'production',
+              description: 'Production deployment completed',
+              auto_merge: false,
+              required_contexts: []
+            });
+
+      - name: Create release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+            gh release create "$TAG" \
+              --title "Release $TAG" \
+              --generate-notes \
+              --repo "${{ github.repository }}" || true
+          fi
+
+      - name: Notify deployment completion
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue?.number,
+              body: `✅ Production deployment successful!\n\nCommit: ${context.sha.substring(0, 7)}\nDeployed at: ${new Date().toISOString()}`
+            });

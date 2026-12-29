@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+vendor/
+target/
+__pycache__/
+*.pyc
+.venv/
+env/
+venv/
+
+# Build
+dist/
+build/
+out/
+*.jar
+*.war
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.iml
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker
+.docker/
+
+# Logs
+logs/
+*.log
+
+# Databases
+*.db
+*.sqlite
+
+# OS
+Thumbs.db
+
+# Git
+.git/
+
+# Temp
+tmp/
+temp/

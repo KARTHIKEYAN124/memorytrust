@@ -1,0 +1,467 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MemoryTrust Events",
+  "description": "Schema definitions for all MemoryTrust events",
+  "type": "object",
+  "definitions": {
+    "MemoryCreated": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryCreated"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "trustLevel": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "memoryId",
+        "agentId",
+        "content",
+        "trustLevel"
+      ]
+    },
+    "MemoryVerified": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryVerified"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "trustScore": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "verificationMethod": {
+          "type": "string",
+          "enum": [
+            "CHECKSUM",
+            "CRYPTOGRAPHIC",
+            "WITNESS",
+            "SOURCE_VALIDATION",
+            "TEMPORAL_CONSISTENCY",
+            "PATTERN_ANALYSIS"
+          ]
+        },
+        "isValid": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "memoryId",
+        "trustScore",
+        "verificationMethod",
+        "isValid"
+      ]
+    },
+    "MemoryConflictDetected": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryConflictDetected"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "conflictId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "memoryIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "conflictType": {
+          "type": "string",
+          "enum": [
+            "CONTRADICTION",
+            "SUPERSESSION",
+            "POISONING",
+            "TEMPORAL_VIOLATION",
+            "AUTHORIZATION_BREACH",
+            "UNDETERMINED"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "conflictId",
+        "agentId",
+        "memoryIds",
+        "conflictType",
+        "severity",
+        "description"
+      ]
+    },
+    "MemoryQuarantined": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryQuarantined"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "quarantineReason": {
+          "type": "string",
+          "enum": [
+            "SUSPECTED_POISONING",
+            "AUTHORIZATION_FAILURE",
+            "INTEGRITY_VIOLATION",
+            "ANOMALY_DETECTED"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "memoryId",
+        "quarantineReason"
+      ]
+    },
+    "MemoryTrustUpdated": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryTrustUpdated"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "previousTrustLevel": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
+        },
+        "newTrustLevel": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
+        },
+        "trustScore": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "factors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "memoryId",
+        "previousTrustLevel",
+        "newTrustLevel",
+        "trustScore"
+      ]
+    },
+    "MemoryExpired": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryExpired"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expirationReason": {
+          "type": "string"
+        }
+      },
+      "required": ["eventId", "eventType", "timestamp", "memoryId"]
+    },
+    "MemoryRepairRequested": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryRepairRequested"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "repairRequestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "repairType": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "repairRequestId",
+        "memoryId",
+        "agentId",
+        "repairType",
+        "priority"
+      ]
+    },
+    "MemoryRepairCompleted": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryRepairCompleted"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "repairRequestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "repairRequestId",
+        "memoryId",
+        "success"
+      ]
+    },
+    "MemoryDeletionRequested": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryDeletionRequested"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "requestedBy": {
+          "type": "string"
+        }
+      },
+      "required": ["eventId", "eventType", "timestamp", "memoryId", "reason"]
+    },
+    "MemoryDeletionCompleted": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["MemoryDeletionCompleted"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "memoryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "deletedFrom": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Storage systems from which the memory was deleted"
+        }
+      },
+      "required": ["eventId", "eventType", "timestamp", "memoryId"]
+    },
+    "SecurityIncidentDetected": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["SecurityIncidentDetected"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "incidentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "incidentType": {
+          "type": "string",
+          "enum": ["UNAUTHORIZED_ACCESS", "POISONING_ATTEMPT", "DATA_BREACH", "ANOMALY"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+        },
+        "affectedMemories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "timestamp",
+        "incidentId",
+        "incidentType",
+        "severity",
+        "description"
+      ]
+    }
+  }
+}
