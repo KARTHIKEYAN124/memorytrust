@@ -1,0 +1,18 @@
+﻿<section id="demo" style="scroll-margin-top:100px;background:white;padding:6%;border-radius:16px;border:1px solid #ddd">
+<h2 class="text-3xl font-bold mb-4">Memory review demo</h2>
+<p>Practice reviewing sample memories. Changes disappear on reload. Accounts and automated security checks are offline.</p>
+<style>#demo button{background:#244abc;color:white;padding:8px 14px;border-radius:8px}#demo li,#demo form{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid #ddd;flex-wrap:wrap}#demo span,#demo input{flex:1;min-width:120px;overflow-wrap:anywhere}#demo input{border:1px solid #aaa;padding:8px;border-radius:8px}</style>
+<form><input aria-label="Sample memory" placeholder="Add a sample memory" required maxlength="200"><button>Add</button></form>
+<ul aria-live="polite"></ul>
+<script>
+const list=document.querySelector('#demo ul'), form=document.querySelector('#demo form')
+function addMemory(value,held=false){
+ const row=document.createElement('li'), label=document.createElement('span'), action=document.createElement('button')
+ function update(){label.textContent=(held?'Quarantined - ':'Active - ')+value;action.textContent=held?'Restore':'Quarantine'}
+ action.onclick=()=>{held=!held;update()}
+ update();row.append(label,action);list.prepend(row)
+}
+addMemory('Use the old shipping address',true)
+addMemory('Send weekly summaries on Monday')
+form.onsubmit=e=>{e.preventDefault();const value=form.elements[0].value.trim();if(value)addMemory(value);form.reset()}
+</script></section>

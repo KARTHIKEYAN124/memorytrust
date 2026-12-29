@@ -1,5 +1,6 @@
 package com.memorytrust.core.repository;
 
+import com.memorytrust.core.entity.Memory;
 import com.memorytrust.core.entity.MemoryVersion;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,4 +21,13 @@ public interface MemoryVersionRepository extends JpaRepository<MemoryVersion, Lo
 
     @Query("SELECT MAX(mv.versionNumber) FROM MemoryVersion mv WHERE mv.memory.id = :memoryId")
     Optional<Integer> getMaxVersionNumber(@Param("memoryId") Long memoryId);
+
+    @Query("SELECT mv FROM MemoryVersion mv WHERE mv.memory.id = :memoryId")
+    List<MemoryVersion> findByMemory(@Param("memoryId") Long memoryId);
+
+    @Query("SELECT mv FROM MemoryVersion mv WHERE mv.memory = :memory")
+    List<MemoryVersion> findByMemory(Memory memory);
+
+    @Query(value = "SELECT COALESCE(MAX(version_number), 0) FROM memory_versions WHERE memory_id = :memoryId", nativeQuery = true)
+    Long findMaxVersionNumberForMemory(@Param("memoryId") Long memoryId);
 }

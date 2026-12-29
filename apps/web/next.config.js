@@ -36,15 +36,6 @@ const nextConfig = {
       ],
     };
   },
-  redirects: async () => {
-    return [
-      {
-        source: '/',
-        destination: '/dashboard',
-        permanent: false,
-      },
-    ];
-  },
   env: {
     APP_VERSION: '1.0.0',
   },

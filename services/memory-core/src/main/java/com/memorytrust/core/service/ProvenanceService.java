@@ -200,6 +200,61 @@ public class ProvenanceService {
         return payload;
     }
 
+    public ProvenanceEvent recordRepairInitiation(Memory memory, Object repairJob, String actor) {
+        log.info("Recording repair initiation for memory: {}", memory.getId());
+
+        ProvenanceEvent event = new ProvenanceEvent();
+        event.setEventId(UUID.randomUUID().toString());
+        event.setMemory(memory);
+        event.setWorkspace(memory.getWorkspace());
+        event.setEventType(ProvenanceEvent.EventType.MEMORY_REPAIR_INITIATED);
+        event.setActor(actor);
+        event.setActorType("SYSTEM");
+        event.setActionDescription("Memory repair initiated for memory: " + memory.getExternalId());
+
+        event = provenanceEventRepository.save(event);
+        publishProvenanceEvent(event);
+
+        return event;
+    }
+
+    public ProvenanceEvent recordRepairApproval(Memory memory, Object repairJob, String approverId) {
+        log.info("Recording repair approval for memory: {}", memory.getId());
+
+        ProvenanceEvent event = new ProvenanceEvent();
+        event.setEventId(UUID.randomUUID().toString());
+        event.setMemory(memory);
+        event.setWorkspace(memory.getWorkspace());
+        event.setEventType(ProvenanceEvent.EventType.MEMORY_REPAIR_INITIATED);
+        event.setActor(approverId);
+        event.setActorType("USER");
+        event.setActionDescription("Memory repair approved for memory: " + memory.getExternalId());
+
+        event = provenanceEventRepository.save(event);
+        publishProvenanceEvent(event);
+
+        return event;
+    }
+
+    public ProvenanceEvent recordRepairApplied(Memory memory, Object repairJob, String actor) {
+        log.info("Recording repair applied for memory: {}", memory.getId());
+
+        ProvenanceEvent event = new ProvenanceEvent();
+        event.setEventId(UUID.randomUUID().toString());
+        event.setMemory(memory);
+        event.setWorkspace(memory.getWorkspace());
+        event.setEventType(ProvenanceEvent.EventType.MEMORY_REPAIR_INITIATED);
+        event.setActor(actor);
+        event.setActorType("SYSTEM");
+        event.setActionDescription("Memory repair applied for memory: " + memory.getExternalId());
+        event.setNewValue(memory.getContent());
+
+        event = provenanceEventRepository.save(event);
+        publishProvenanceEvent(event);
+
+        return event;
+    }
+
     private ProvenanceEventDTO convertToDTO(ProvenanceEvent event) {
         return ProvenanceEventDTO.builder()
             .id(event.getId())

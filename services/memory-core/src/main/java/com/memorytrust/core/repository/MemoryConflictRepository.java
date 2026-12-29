@@ -17,6 +17,18 @@ public interface MemoryConflictRepository extends JpaRepository<MemoryConflict, 
     @Query("SELECT mc FROM MemoryConflict mc WHERE mc.primaryMemory.id = :memoryId OR mc.conflictingMemory.id = :memoryId")
     List<MemoryConflict> findConflictsByMemoryId(@Param("memoryId") Long memoryId);
 
+    @Query("SELECT mc FROM MemoryConflict mc WHERE mc.primaryMemory = :memory")
+    List<MemoryConflict> findByMemory(@Param("memory") Memory memory);
+
+    @Query("SELECT mc FROM MemoryConflict mc WHERE mc.conflictingMemory = :memory")
+    List<MemoryConflict> findByRelatedMemory(@Param("memory") Memory memory);
+
+    @Query("SELECT mc FROM MemoryConflict mc WHERE mc.primaryMemory = :memory AND mc.conflictingMemory = :relatedMemory")
+    List<MemoryConflict> findByMemoryAndRelatedMemory(@Param("memory") Memory memory, @Param("relatedMemory") Memory relatedMemory);
+
+    @Query("SELECT mc FROM MemoryConflict mc WHERE mc.primaryMemory.workspace.id = :workspaceId")
+    List<MemoryConflict> findByMemory_Workspace_Id(@Param("workspaceId") Long workspaceId);
+
     @Query("SELECT mc FROM MemoryConflict mc WHERE mc.workspaceId = :workspaceId AND mc.status = :status")
     Page<MemoryConflict> findByWorkspaceAndStatus(
         @Param("workspaceId") Long workspaceId,

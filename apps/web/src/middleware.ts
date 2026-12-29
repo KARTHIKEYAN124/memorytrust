@@ -5,7 +5,7 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Public routes that don't require authentication
-  const publicRoutes = ['/auth/login', '/auth/register'];
+  const publicRoutes = ['/', '/auth/login', '/auth/register'];
 
   // Check if user is authenticated
   const token = request.cookies.get(process.env.NEXT_PUBLIC_JWT_STORAGE_KEY || 'memorytrust_token');

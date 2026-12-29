@@ -1,6 +1,6 @@
 'use client';
 
-import { useConflicts, useResolveConflict } from '@api/hooks';
+import { useConflicts, useResolveConflict } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
