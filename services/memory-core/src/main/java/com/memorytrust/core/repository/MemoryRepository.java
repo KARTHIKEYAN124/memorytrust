@@ -103,4 +103,17 @@ public interface MemoryRepository extends JpaRepository<Memory, Long> {
         @Param("minScore") Float minScore,
         Pageable pageable
     );
+
+    @Query("SELECT m FROM Memory m WHERE m.workspace.id = :workspaceId AND m.status = :status")
+    List<Memory> findByWorkspaceIdAndStatus(
+        @Param("workspaceId") Long workspaceId,
+        @Param("status") Memory.MemoryStatus status
+    );
+
+    @Query("SELECT m FROM Memory m WHERE m.workspace.id = :workspaceId AND m.status = :status AND m.createdAt >= :startTime")
+    List<Memory> findRecentMemoriesByStatus(
+        @Param("workspaceId") Long workspaceId,
+        @Param("status") Memory.MemoryStatus status,
+        @Param("startTime") LocalDateTime startTime
+    );
 }
