@@ -1,0 +1,51 @@
+# Multi-stage build for Spring Boot backend (memory-core)
+FROM eclipse-temurin:21-jdk-jammy as builder
+
+WORKDIR /build
+
+# Copy gradle wrapper and build files
+COPY gradle ./gradle
+COPY gradlew build.gradle settings.gradle ./
+
+# Download dependencies
+RUN ./gradlew --no-daemon build -x test --refresh-dependencies 2>&1 | head -20 || true
+
+# Copy source
+COPY src ./src
+
+# Build application
+RUN ./gradlew --no-daemon build -x test
+
+# Extract layers for optimized Docker image
+RUN mkdir -p spring-boot-loader spring-boot-app spring-boot-libs && \
+    cd /build/build/libs && \
+    jar -xf $(ls *.jar | head -1) && \
+    cd /build && \
+    mv build/libs/BOOT-INF/lib spring-boot-libs/lib && \
+    mv build/libs/BOOT-INF/classes spring-boot-app && \
+    mv build/libs/org spring-boot-loader/org
+
+# Runtime stage
+FROM eclipse-temurin:21-jre-jammy
+
+# Create non-root user
+RUN useradd -m -u 1000 appuser
+
+WORKDIR /app
+
+# Copy layers from builder
+COPY --from=builder --chown=appuser:appuser /build/spring-boot-loader/org org
+COPY --from=builder --chown=appuser:appuser /build/spring-boot-libs/lib lib
+COPY --from=builder --chown=appuser:appuser /build/spring-boot-app/. .
+
+USER appuser
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8080/actuator/health/readiness || exit 1
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-Dspring.profiles.active=production", "-Dserver.port=8080", \
+            "-Djava.util.logging.manager=org.apache.logging.log4j.jul.Log4jManager", \
+            "org.springframework.boot.loader.launch.JarLauncher"]

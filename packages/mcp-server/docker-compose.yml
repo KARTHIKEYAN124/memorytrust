@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  # MemoryTrust MCP Server
+  mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: memorytrust-mcp-server
+    image: memorytrust-mcp-server:latest
+    environment:
+      MEMORYTRUST_API_BASE_URL: ${MEMORYTRUST_API_BASE_URL:-http://host.docker.internal:8080}
+      MEMORYTRUST_API_KEY: ${MEMORYTRUST_API_KEY:-demo-key}
+      MEMORYTRUST_USER_ID: ${MEMORYTRUST_USER_ID:-demo-user}
+      MEMORYTRUST_AGENT_ID: ${MEMORYTRUST_AGENT_ID:-agent-001}
+      PYTHONUNBUFFERED: "1"
+    ports:
+      # MCP servers typically use stdio, but this exposes any HTTP endpoints
+      - "5000:5000"
+    restart: unless-stopped
+    networks:
+      - memorytrust-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      - api
+    volumes:
+      # Mount logs if needed
+      - ./logs:/app/logs
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # MemoryTrust API (for testing)
+  api:
+    image: memorytrust-api:latest
+    container_name: memorytrust-api
+    environment:
+      DATABASE_URL: postgresql://memorytrust:password@postgres:5432/memorytrust
+      REDIS_URL: redis://redis:6379
+      API_KEY: demo-key
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    networks:
+      - memorytrust-network
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./data:/app/data
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: memorytrust-postgres
+    environment:
+      POSTGRES_USER: memorytrust
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: memorytrust
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - memorytrust-network
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memorytrust"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: memorytrust-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    networks:
+      - memorytrust-network
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  memorytrust-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:
