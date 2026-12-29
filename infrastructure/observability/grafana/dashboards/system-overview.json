@@ -1,0 +1,97 @@
+{
+  "dashboard": {
+    "title": "MemoryTrust System Overview",
+    "description": "Overall system health and key metrics",
+    "tags": ["memorytrust", "overview"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "title": "API Request Rate",
+        "targets": [
+          {
+            "expr": "rate(http_requests_total[5m])",
+            "legendFormat": "{{ method }} {{ status }}"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+      },
+      {
+        "title": "API Latency (P95)",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, memorytrust_api_latency)",
+            "legendFormat": "P95 Latency"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+      },
+      {
+        "title": "Memory Operations",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_memory_ingest_total[5m])",
+            "legendFormat": "Ingest Rate"
+          },
+          {
+            "expr": "rate(memorytrust_memory_retrieval_total[5m])",
+            "legendFormat": "Retrieval Rate"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+      },
+      {
+        "title": "Active Memories",
+        "targets": [
+          {
+            "expr": "memorytrust_active_memories",
+            "legendFormat": "Active"
+          }
+        ],
+        "type": "stat",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+      },
+      {
+        "title": "Database Connections",
+        "targets": [
+          {
+            "expr": "memorytrust_database_connections_active",
+            "legendFormat": "Active Connections"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}
+      },
+      {
+        "title": "Cache Hit Ratio",
+        "targets": [
+          {
+            "expr": "(memorytrust_cache_hits_total / (memorytrust_cache_hits_total + memorytrust_cache_misses_total)) * 100",
+            "legendFormat": "Hit Ratio %"
+          }
+        ],
+        "type": "gauge",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}
+      },
+      {
+        "title": "Security Events",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_security_events_total[5m])",
+            "legendFormat": "Events/sec"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24}
+      }
+    ],
+    "refresh": "30s",
+    "time": {"from": "now-6h", "to": "now"},
+    "timepicker": {"refresh_intervals": ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h"]},
+    "version": 1,
+    "id": null,
+    "uid": "system-overview"
+  }
+}

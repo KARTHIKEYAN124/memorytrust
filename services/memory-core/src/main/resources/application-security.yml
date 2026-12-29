@@ -1,0 +1,268 @@
+# Security Hardening Configuration for MemoryTrust
+
+security:
+  encryption:
+    # Master encryption key (should be rotated regularly)
+    master-key: ${SECURITY_MASTER_KEY:}
+
+    # Key rotation period in days
+    key-rotation-days: 90
+
+    # Encryption algorithm
+    algorithm: AES-256-GCM
+
+    # HMAC algorithm for integrity verification
+    hmac-algorithm: HmacSHA256
+
+  tls:
+    # Enable TLS 1.3
+    enabled: true
+    version: TLSv1.3
+
+    # Minimum version
+    min-version: TLSv1.3
+
+    # Certificate paths
+    keystore-path: ${TLS_KEYSTORE_PATH:/etc/memorytrust/keystore.jks}
+    keystore-password: ${TLS_KEYSTORE_PASSWORD:}
+    keystore-type: JKS
+
+    # Truststore for mutual TLS
+    truststore-path: ${TLS_TRUSTSTORE_PATH:/etc/memorytrust/truststore.jks}
+    truststore-password: ${TLS_TRUSTSTORE_PASSWORD:}
+
+    # Cipher suites (strong only)
+    cipher-suites:
+      - TLS_AES_256_GCM_SHA384
+      - TLS_CHACHA20_POLY1305_SHA256
+      - TLS_AES_128_GCM_SHA256
+
+    # Certificate validation
+    verify-hostname: true
+    verify-certificate: true
+
+  headers:
+    # Security headers
+    strict-transport-security: max-age=31536000; includeSubDomains; preload
+    content-security-policy: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    x-xss-protection: 1; mode=block
+    cache-control: no-cache, no-store, must-revalidate
+    pragma: no-cache
+    expires: 0
+    referrer-policy: strict-origin-when-cross-origin
+    permissions-policy: "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+
+  cors:
+    # CORS security hardening
+    allow-credentials: false
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS,PATCH
+    allowed-headers: Content-Type,Authorization,X-Correlation-ID
+    exposed-headers: X-Correlation-ID
+    max-age: 3600
+
+  authentication:
+    # JWT Configuration
+    jwt:
+      secret: ${JWT_SECRET:}
+      expiration: 3600000  # 1 hour in milliseconds
+      refresh-expiration: 604800000  # 7 days
+      algorithm: HS256
+
+    # Session configuration
+    session:
+      timeout: 1800  # 30 minutes
+      max-active: 5  # Max sessions per user
+
+    # Password policy
+    password:
+      min-length: 12
+      require-uppercase: true
+      require-lowercase: true
+      require-numbers: true
+      require-special: true
+      expiration-days: 90
+      history-count: 5  # Prevent reuse of last 5 passwords
+
+  authorization:
+    # Role-based access control
+    rbac:
+      enabled: true
+      default-role: USER
+
+    # Permission caching
+    cache-permissions: true
+    permission-cache-ttl: 300  # 5 minutes
+
+  audit:
+    # Audit logging
+    enabled: true
+    log-level: INFO
+
+    # Audit log retention
+    retention-days: 365
+
+    # Sensitive data masking
+    mask-sensitive-data: true
+    sensitive-fields:
+      - password
+      - secret
+      - token
+      - apiKey
+      - creditCard
+      - ssn
+      - phone
+
+    # Critical events to always log
+    critical-events:
+      - AUTHENTICATION_FAILURE
+      - AUTHORIZATION_FAILURE
+      - DATA_DELETION
+      - DATA_MODIFICATION
+      - SECURITY_INCIDENT
+      - CONFIGURATION_CHANGE
+
+  intrusion-detection:
+    # IDS Configuration
+    enabled: true
+
+    # Brute force protection
+    brute-force:
+      enabled: true
+      max-attempts: 5
+      lockout-duration: 900  # 15 minutes
+      window: 3600  # 1 hour
+
+    # Rate limiting
+    rate-limit:
+      enabled: true
+      requests-per-minute: 100
+      burst-size: 20
+
+    # Anomaly detection
+    anomaly:
+      enabled: true
+      threshold: 0.7
+
+  vulnerability-scanning:
+    # Vulnerability scanning configuration
+    enabled: true
+
+    # Dependency scanning
+    dependency-scan:
+      enabled: true
+      frequency: DAILY
+
+    # SAST scanning
+    sast:
+      enabled: true
+      rules-enabled: true
+
+    # Container image scanning
+    container-scan:
+      enabled: true
+      frequency: ON_PUSH
+
+    # Compliance checking
+    compliance-check:
+      enabled: true
+      standards:
+        - OWASP_TOP_10
+        - CWE_TOP_25
+        - PCI_DSS
+        - SOC_2
+
+  secrets:
+    # Secrets management
+    provider: ${SECRETS_PROVIDER:local}  # local, vault, aws-secrets-manager
+
+    # Secrets rotation
+    rotation-enabled: true
+    rotation-days: 30
+
+    # Secrets encryption
+    encryption-enabled: true
+
+  compliance:
+    # Compliance reporting
+    enabled: true
+
+    # Standards to report against
+    standards:
+      - OWASP
+      - CWE
+      - PCI_DSS
+      - SOC_2
+      - GDPR
+      - HIPAA
+
+    # Report generation frequency
+    report-frequency: MONTHLY
+
+server:
+  # Security for Tomcat
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+
+  # HTTP/2 support
+  http2:
+    enabled: true
+
+  # Compression
+  compression:
+    enabled: true
+    min-response-size: 1024
+
+  # Tomcat hardening
+  tomcat:
+    # Disable default error page
+    error-page: false
+
+    # Connection timeout
+    connection-timeout: 60000
+
+    # Request/Response limits
+    max-http-header-size: 8192
+    max-http-post-size: 2097152  # 2MB
+
+    # Accessors
+    accessor-name: ""
+
+spring:
+  # Disable H2 console in production
+  h2:
+    console:
+      enabled: false
+
+  # Disable Actuator endpoints except for health
+  management:
+    endpoints:
+      web:
+        exposure:
+          include: health,prometheus,metrics
+    endpoint:
+      health:
+        show-details: when-authorized
+
+  # Session management
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: always
+
+logging:
+  # Logging configuration
+  level:
+    root: INFO
+    com.memorytrust: DEBUG
+    org.springframework.security: DEBUG
+
+  # Log security events
+  pattern:
+    console: "[%d{yyyy-MM-dd HH:mm:ss.SSS}] [%thread] %-5level %logger{36} - %msg%n"
+    file: "[%d{yyyy-MM-dd HH:mm:ss.SSS}] [%thread] %-5level %logger{36} - [%X{correlationId}] %msg%n"

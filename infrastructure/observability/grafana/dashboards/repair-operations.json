@@ -1,0 +1,117 @@
+{
+  "dashboard": {
+    "title": "MemoryTrust Repair Operations",
+    "description": "Memory repair success/failure rates and repair metrics",
+    "tags": ["memorytrust", "repair"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "title": "Repair Success Rate",
+        "targets": [
+          {
+            "expr": "(memorytrust_repair_success_total / (memorytrust_repair_success_total + memorytrust_repair_failure_total)) * 100",
+            "legendFormat": "Success %"
+          }
+        ],
+        "type": "gauge",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+      },
+      {
+        "title": "Repair Operations Over Time",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_memory_repair_total[5m])",
+            "legendFormat": "Repair Ops/sec"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+      },
+      {
+        "title": "Repair Success vs Failures",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_repair_success_total[5m])",
+            "legendFormat": "Success/sec"
+          },
+          {
+            "expr": "rate(memorytrust_repair_failure_total[5m])",
+            "legendFormat": "Failure/sec"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+      },
+      {
+        "title": "Repair Duration (P95, P99)",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, memorytrust_repair_duration)",
+            "legendFormat": "P95"
+          },
+          {
+            "expr": "histogram_quantile(0.99, memorytrust_repair_duration)",
+            "legendFormat": "P99"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+      },
+      {
+        "title": "Cumulative Repairs",
+        "targets": [
+          {
+            "expr": "memorytrust_memory_repair_total",
+            "legendFormat": "Total Repairs"
+          },
+          {
+            "expr": "memorytrust_repair_success_total",
+            "legendFormat": "Successful"
+          },
+          {
+            "expr": "memorytrust_repair_failure_total",
+            "legendFormat": "Failed"
+          }
+        ],
+        "type": "piechart",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}
+      },
+      {
+        "title": "Average Repair Duration",
+        "targets": [
+          {
+            "expr": "avg(memorytrust_repair_duration)",
+            "legendFormat": "Average (ms)"
+          }
+        ],
+        "type": "stat",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}
+      },
+      {
+        "title": "24h Repair Summary",
+        "targets": [
+          {
+            "expr": "increase(memorytrust_memory_repair_total[24h])",
+            "legendFormat": "Total Repairs"
+          },
+          {
+            "expr": "increase(memorytrust_repair_success_total[24h])",
+            "legendFormat": "Successful"
+          },
+          {
+            "expr": "increase(memorytrust_repair_failure_total[24h])",
+            "legendFormat": "Failed"
+          }
+        ],
+        "type": "stat",
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24}
+      }
+    ],
+    "refresh": "30s",
+    "time": {"from": "now-24h", "to": "now"},
+    "timepicker": {"refresh_intervals": ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h"]},
+    "version": 1,
+    "id": null,
+    "uid": "repair-operations"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "dashboard": {
+    "title": "MemoryTrust Cache Efficiency",
+    "description": "Cache hit/miss ratios and cache performance metrics",
+    "tags": ["memorytrust", "cache"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "title": "Cache Hit Ratio",
+        "targets": [
+          {
+            "expr": "(memorytrust_cache_hits_total / (memorytrust_cache_hits_total + memorytrust_cache_misses_total)) * 100",
+            "legendFormat": "Hit Ratio %"
+          }
+        ],
+        "type": "gauge",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+      },
+      {
+        "title": "Cache Operations Rate",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_cache_hits_total[5m])",
+            "legendFormat": "Hits/sec"
+          },
+          {
+            "expr": "rate(memorytrust_cache_misses_total[5m])",
+            "legendFormat": "Misses/sec"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+      },
+      {
+        "title": "Total Cache Hits vs Misses",
+        "targets": [
+          {
+            "expr": "memorytrust_cache_hits_total",
+            "legendFormat": "Total Hits"
+          },
+          {
+            "expr": "memorytrust_cache_misses_total",
+            "legendFormat": "Total Misses"
+          }
+        ],
+        "type": "piechart",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+      },
+      {
+        "title": "Cache Size",
+        "targets": [
+          {
+            "expr": "memorytrust_cache_size_bytes / (1024 * 1024)",
+            "legendFormat": "Size (MB)"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+      },
+      {
+        "title": "24h Cache Statistics",
+        "targets": [
+          {
+            "expr": "increase(memorytrust_cache_hits_total[24h])",
+            "legendFormat": "Hits (24h)"
+          },
+          {
+            "expr": "increase(memorytrust_cache_misses_total[24h])",
+            "legendFormat": "Misses (24h)"
+          }
+        ],
+        "type": "stat",
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16}
+      },
+      {
+        "title": "Cache Hit Ratio Trend (24h)",
+        "targets": [
+          {
+            "expr": "((memorytrust_cache_hits_total / (memorytrust_cache_hits_total + memorytrust_cache_misses_total)) * 100) offset 24h",
+            "legendFormat": "Trend"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24}
+      }
+    ],
+    "refresh": "30s",
+    "time": {"from": "now-24h", "to": "now"},
+    "timepicker": {"refresh_intervals": ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h"]},
+    "version": 1,
+    "id": null,
+    "uid": "cache-efficiency"
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "dashboard": {
+    "title": "MemoryTrust Kafka Metrics",
+    "description": "Kafka producer/consumer lag and message metrics",
+    "tags": ["memorytrust", "kafka"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "title": "Kafka Consumer Lag",
+        "targets": [
+          {
+            "expr": "memorytrust_kafka_consumer_lag_messages",
+            "legendFormat": "Consumer Lag (messages)"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+      },
+      {
+        "title": "Kafka Producer Lag",
+        "targets": [
+          {
+            "expr": "memorytrust_kafka_producer_lag_messages",
+            "legendFormat": "Producer Lag (messages)"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+      },
+      {
+        "title": "Messages Published Rate",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_kafka_messages_published_total[5m])",
+            "legendFormat": "Messages/sec"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+      },
+      {
+        "title": "Messages Consumed Rate",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_kafka_messages_consumed_total[5m])",
+            "legendFormat": "Messages/sec"
+          }
+        ],
+        "type": "graph",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+      },
+      {
+        "title": "Messages by Topic (Published)",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_kafka_messages_published_by_topic[5m])",
+            "legendFormat": "{{ topic }}"
+          }
+        ],
+        "type": "table",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}
+      },
+      {
+        "title": "Messages by Topic (Consumed)",
+        "targets": [
+          {
+            "expr": "rate(memorytrust_kafka_messages_consumed_by_topic[5m])",
+            "legendFormat": "{{ topic }}"
+          }
+        ],
+        "type": "table",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}
+      },
+      {
+        "title": "24h Message Statistics",
+        "targets": [
+          {
+            "expr": "increase(memorytrust_kafka_messages_published_total[24h])",
+            "legendFormat": "Published (24h)"
+          },
+          {
+            "expr": "increase(memorytrust_kafka_messages_consumed_total[24h])",
+            "legendFormat": "Consumed (24h)"
+          }
+        ],
+        "type": "stat",
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24}
+      }
+    ],
+    "refresh": "30s",
+    "time": {"from": "now-24h", "to": "now"},
+    "timepicker": {"refresh_intervals": ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h"]},
+    "version": 1,
+    "id": null,
+    "uid": "kafka-metrics"
+  }
+}

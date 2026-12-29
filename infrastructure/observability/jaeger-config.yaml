@@ -1,0 +1,254 @@
+# Jaeger Distributed Tracing Configuration for MemoryTrust
+# Enables service dependency mapping and latency analysis
+
+# Sampling strategy configuration
+sampler:
+  # Adaptive sampling based on service and span type
+  type: adaptive
+  param: 0.001  # Initial sampling rate (0.1%)
+  samplingServerURL: http://localhost:5778
+  samplingRefreshInterval: 30s
+
+# Service configuration
+serviceName: memory-core
+
+# Jaeger agent configuration
+jaeger:
+  agent:
+    host: jaeger
+    port: 6831
+    reportLogSpans: true
+
+# OTLP (OpenTelemetry Protocol) receiver configuration
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+# Processors for trace data
+processors:
+  # Batch processor for efficiency
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+
+  # Memory limiter to prevent OOM
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  # Sampling processor with tail sampling
+  tail_sampling:
+    policies:
+      # Sample all traces
+      - name: always_sample
+        always_sample:
+
+      # Sample traces with errors
+      - name: error_traces
+        status_code:
+          status_code: ERROR
+
+      # Sample slow traces (>1s)
+      - name: slow_traces
+        latency:
+          threshold_ms: 1000
+
+      # Sample traces with specific attributes
+      - name: high_priority
+        attribute:
+          key: priority
+          value: high
+
+# Exporters to send traces
+exporters:
+  # Jaeger exporter
+  jaeger:
+    endpoint: http://jaeger:14250
+    timeout: 30s
+
+  # OTLP exporter (optional)
+  otlp:
+    endpoint: jaeger:4317
+    timeout: 30s
+
+  # Logging exporter for debugging
+  logging:
+    loglevel: debug
+
+# Service configuration
+service:
+  pipelines:
+    traces:
+      receivers: [otlp, jaeger]
+      processors: [memory_limiter, batch, tail_sampling]
+      exporters: [jaeger, logging]
+
+# Instrumentation configuration
+instrumentation:
+  # Span configuration
+  span:
+    # Include HTTP method and URL
+    http_attributes: true
+    # Include database connection details
+    db_attributes: true
+    # Include RPC method and service
+    rpc_attributes: true
+    # Include messaging queue details
+    messaging_attributes: true
+
+  # Metric configuration
+  metrics:
+    enabled: true
+    level: detailed
+
+# Propagation configuration for correlation IDs
+propagators:
+  - tracecontext
+  - baggage
+  - jaeger
+  - ottracer
+
+# Correlation ID header configuration
+correlationIdHeader: X-Correlation-ID
+parentSpanHeader: X-Parent-Span-ID
+traceIdHeader: X-Trace-ID
+
+# Error handling
+errorConfig:
+  # Log errors
+  logErrors: true
+  # Send error details to Jaeger
+  reportErrors: true
+  # Sample error traces
+  sampleErrorTraces: true
+
+# Service dependency configuration
+serviceDependencies:
+  enabled: true
+  updateInterval: 10s
+
+# SLA configuration
+sla:
+  enabled: true
+  rules:
+    # Memory ingestion should complete within 100ms
+    - name: memory_ingestion_latency
+      service: memory-core
+      operation: ingestMemory
+      threshold: 100ms
+      level: p99
+
+    # Memory retrieval should complete within 50ms
+    - name: memory_retrieval_latency
+      service: memory-core
+      operation: retrieveMemory
+      threshold: 50ms
+      level: p95
+
+    # Database queries should complete within 100ms
+    - name: database_query_latency
+      service: memory-core
+      span_tag: db_type
+      span_value: sql
+      threshold: 100ms
+      level: p95
+
+    # API endpoints should complete within 200ms
+    - name: api_latency
+      service: memory-core
+      span_tag: component
+      span_value: api
+      threshold: 200ms
+      level: p99
+
+    # Cache operations should complete within 10ms
+    - name: cache_operation_latency
+      service: memory-core
+      span_tag: cache_type
+      threshold: 10ms
+      level: p95
+
+    # Kafka operations should complete within 500ms
+    - name: kafka_operation_latency
+      service: memory-core
+      span_tag: kafka_operation
+      threshold: 500ms
+      level: p99
+
+# Trace persistence
+storage:
+  trace:
+    backend: badger
+    path: /var/lib/jaeger/trace
+    retention: 72h
+
+# UI configuration
+ui:
+  enabled: true
+  port: 16686
+  basePath: /
+
+# Tracing configuration for specific components
+tracing:
+  # HTTP span configuration
+  http:
+    recordRequest: true
+    recordResponse: true
+    recordRequestHeaders: true
+    recordResponseHeaders: false  # Avoid PII in headers
+    recordRequestBody: false      # Avoid PII in body
+    recordResponseBody: false
+
+  # Database span configuration
+  database:
+    recordQuery: true
+    recordQueryParameters: true
+    recordQueryResults: false     # Avoid sensitive data
+    recordConnectionDetails: true
+
+  # Kafka span configuration
+  kafka:
+    recordTopic: true
+    recordPartition: true
+    recordOffset: true
+    recordMessage: false          # Avoid sensitive data
+
+  # Redis span configuration
+  redis:
+    recordCommand: true
+    recordKey: true
+    recordValue: false            # Avoid sensitive data
+    recordResult: false
+
+# Context propagation
+contextPropagation:
+  enabled: true
+  # Extract trace context from headers
+  extractors:
+    - jaeger
+    - w3c_traceparent
+    - baggage
+  # Inject trace context to outgoing requests
+  injectors:
+    - jaeger
+    - w3c_traceparent
+    - baggage
+
+# Baggage configuration for correlation
+baggage:
+  enabled: true
+  maxLength: 2048
+  items:
+    - key: user_id
+      propagate: true
+    - key: tenant_id
+      propagate: true
+    - key: request_id
+      propagate: true
+    - key: session_id
+      propagate: true

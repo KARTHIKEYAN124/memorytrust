@@ -1,0 +1,902 @@
+openapi: 3.0.3
+info:
+  title: MemoryTrust Core API
+  description: |
+    # MemoryTrust Core API
+
+    Secure, self-repairing AI memory infrastructure API for managing provenance-aware,
+    temporally consistent memory in long-horizon AI agents.
+
+    ## Key Features
+
+    - **Memory Provenance**: Track complete source lineage for all memories
+    - **Contradiction Detection**: Identify conflicting information automatically
+    - **Temporal Validity**: Manage time-dependent information with automatic expiration
+    - **Self-Repair**: Automatically detect and repair corrupted or poisoned memories
+    - **Multi-Tenant**: Complete isolation between organizations and agents
+    - **Audit Trail**: Immutable log of all memory operations
+    - **Semantic Search**: Find memories by meaning, not just keywords
+    - **Access Control**: Fine-grained authorization with role-based access
+
+    ## Authentication
+
+    All endpoints require Bearer token authentication in the Authorization header:
+
+    ```
+    Authorization: Bearer <your-api-token>
+    ```
+
+    Obtain API tokens from the admin dashboard or programmatically via `/auth/tokens`.
+
+    ## Rate Limiting
+
+    Rate limits are applied per API token:
+    - Standard tier: 1,000 requests/minute
+    - Professional tier: 10,000 requests/minute
+    - Enterprise tier: Unlimited with SLA
+
+    Rate limit info is included in response headers:
+    - `X-RateLimit-Limit`
+    - `X-RateLimit-Remaining`
+    - `X-RateLimit-Reset`
+
+    ## Error Handling
+
+    All errors follow a consistent format:
+
+    ```json
+    {
+      "error": {
+        "code": "MEMORY_NOT_FOUND",
+        "message": "Memory with ID xyz not found",
+        "timestamp": "2024-01-15T10:30:00Z",
+        "requestId": "req-abc123",
+        "details": {
+          "memoryId": "xyz"
+        }
+      }
+    }
+    ```
+
+    See Common Errors section for all error codes and meanings.
+
+    ## Webhooks
+
+    Subscribe to real-time events via webhooks. Configure in the admin dashboard.
+
+    Available events:
+    - `memory.created`
+    - `memory.updated`
+    - `memory.deleted`
+    - `memory.contradiction_detected`
+    - `memory.repair_started`
+    - `memory.repair_completed`
+    - `memory.expired`
+    - `tenant.created`
+    - `tenant.deleted`
+
+  version: 1.0.0
+  contact:
+    name: MemoryTrust Support
+    email: support@memorytrust.io
+    url: https://memorytrust.io
+  license:
+    name: Commercial License
+    url: https://memorytrust.io/license
+
+servers:
+  - url: https://api.memorytrust.io/v1
+    description: Production API
+  - url: https://staging-api.memorytrust.io/v1
+    description: Staging API
+  - url: http://localhost:8080/api/v1
+    description: Local development
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /auth/tokens
+
+  schemas:
+    Memory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique memory identifier
+        tenantId:
+          type: string
+          format: uuid
+          description: Tenant that owns this memory
+        agentId:
+          type: string
+          format: uuid
+          description: AI agent that created this memory
+        content:
+          type: string
+          description: Memory content (up to 100KB)
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Custom metadata key-value pairs
+        status:
+          type: string
+          enum: [CANDIDATE, VALIDATING, ACTIVE, SUPERSEDED, EXPIRED, REJECTED, DELETION_PENDING, DELETED]
+          description: Memory lifecycle status
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+        temporalValidity:
+          $ref: '#/components/schemas/TemporalValidity'
+        embeddings:
+          type: array
+          items:
+            type: number
+            format: float
+          description: Vector embedding for semantic search (1536-dim)
+        contradictions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contradiction'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Provenance:
+      type: object
+      required:
+        - sourceType
+        - sourceId
+        - timestamp
+      properties:
+        sourceType:
+          type: string
+          enum: [DIRECT_INPUT, API_CALL, INFERENCE, REPAIR, MIGRATION]
+          description: How this memory was created
+        sourceId:
+          type: string
+          description: Identifier of the source system/user/agent
+        sourceChain:
+          type: array
+          items:
+            type: object
+            properties:
+              sourceType:
+                type: string
+              sourceId:
+                type: string
+              timestamp:
+                type: string
+                format: date-time
+          description: Full provenance chain if memory was derived from another
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Confidence score of this memory (0-1)
+        timestamp:
+          type: string
+          format: date-time
+          description: When this memory was created/sourced
+
+    TemporalValidity:
+      type: object
+      required:
+        - validFrom
+      properties:
+        validFrom:
+          type: string
+          format: date-time
+          description: When this memory becomes valid
+        validUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: When this memory expires (null = indefinite)
+        recurrence:
+          type: string
+          enum: [ONCE, DAILY, WEEKLY, MONTHLY, YEARLY]
+          nullable: true
+          description: If memory should recur
+
+    Contradiction:
+      type: object
+      properties:
+        contradictingMemoryId:
+          type: string
+          format: uuid
+        severity:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, CRITICAL]
+        description:
+          type: string
+        detectedAt:
+          type: string
+          format: date-time
+        resolved:
+          type: boolean
+        resolutionStrategy:
+          type: string
+          enum: [SUPERSEDE, MERGE, MANUAL_REVIEW]
+
+    CreateMemoryRequest:
+      type: object
+      required:
+        - content
+        - sourceType
+        - sourceId
+      properties:
+        content:
+          type: string
+          maxLength: 102400
+          description: Memory content
+        sourceType:
+          type: string
+          enum: [DIRECT_INPUT, API_CALL, INFERENCE, REPAIR, MIGRATION]
+        sourceId:
+          type: string
+          description: Identifier of source
+        metadata:
+          type: object
+          additionalProperties: true
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          default: 0.9
+        validFrom:
+          type: string
+          format: date-time
+          default: "current time"
+        validUntil:
+          type: string
+          format: date-time
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        recurrence:
+          type: string
+          enum: [ONCE, DAILY, WEEKLY, MONTHLY, YEARLY]
+
+    UpdateMemoryRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          maxLength: 102400
+        metadata:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [ACTIVE, SUPERSEDED, REJECTED]
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        validUntil:
+          type: string
+          format: date-time
+          nullable: true
+
+    SearchMemoriesRequest:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          description: Search query (text or semantic)
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        offset:
+          type: integer
+          minimum: 0
+          default: 0
+        filters:
+          type: object
+          properties:
+            status:
+              type: array
+              items:
+                type: string
+            tags:
+              type: array
+              items:
+                type: string
+            fromDate:
+              type: string
+              format: date-time
+            toDate:
+              type: string
+              format: date-time
+            confidenceMin:
+              type: number
+              format: double
+              minimum: 0
+              maximum: 1
+        sortBy:
+          type: string
+          enum: [RELEVANCE, RECENCY, CONFIDENCE, TEMPORAL_VALIDITY]
+          default: RELEVANCE
+
+    SearchMemoriesResponse:
+      type: object
+      properties:
+        memories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Memory'
+        total:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+          nullable: true
+
+    RepairResult:
+      type: object
+      properties:
+        memoryId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [REPAIR_STARTED, REPAIR_IN_PROGRESS, REPAIR_COMPLETED, REPAIR_FAILED]
+        issuesFound:
+          type: array
+          items:
+            type: string
+        correctionsApplied:
+          type: array
+          items:
+            type: string
+        confidence:
+          type: number
+          format: double
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Tenant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, DELETED]
+        tier:
+          type: string
+          enum: [STARTER, PROFESSIONAL, ENTERPRISE]
+        createdAt:
+          type: string
+          format: date-time
+        memoryCount:
+          type: integer
+        storageUsedGB:
+          type: number
+          format: double
+
+    Agent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        lastActivityAt:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            timestamp:
+              type: string
+              format: date-time
+            requestId:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      description: Returns API health status
+      tags:
+        - System
+      security: []
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [healthy, degraded, unhealthy]
+                  version:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /auth/tokens:
+    post:
+      summary: Create API token
+      description: Create a new API token for programmatic access
+      tags:
+        - Authentication
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - clientId
+                - clientSecret
+              properties:
+                clientId:
+                  type: string
+                clientSecret:
+                  type: string
+                expiresIn:
+                  type: integer
+                  description: Token expiration in seconds (default 86400)
+      responses:
+        '201':
+          description: Token created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+
+  /memories:
+    post:
+      summary: Create memory
+      description: Store a new memory in the system
+      tags:
+        - Memories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMemoryRequest'
+      responses:
+        '201':
+          description: Memory created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Memory'
+        '400':
+          description: Invalid input
+        '409':
+          description: Contradiction detected with existing memory
+
+    get:
+      summary: List memories
+      description: Get paginated list of memories
+      tags:
+        - Memories
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, SUPERSEDED, EXPIRED]
+        - name: tags
+          in: query
+          schema:
+            type: string
+            description: Comma-separated tags
+      responses:
+        '200':
+          description: List of memories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  memories:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Memory'
+                  total:
+                    type: integer
+                  hasMore:
+                    type: boolean
+
+  /memories/{memoryId}:
+    get:
+      summary: Get memory
+      description: Retrieve a specific memory by ID
+      tags:
+        - Memories
+      parameters:
+        - name: memoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Memory retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Memory'
+        '404':
+          description: Memory not found
+
+    patch:
+      summary: Update memory
+      description: Update memory content or metadata
+      tags:
+        - Memories
+      parameters:
+        - name: memoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemoryRequest'
+      responses:
+        '200':
+          description: Memory updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Memory'
+        '404':
+          description: Memory not found
+
+    delete:
+      summary: Delete memory
+      description: Schedule memory for deletion (asynchronous)
+      tags:
+        - Memories
+      parameters:
+        - name: memoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deletion initiated
+        '404':
+          description: Memory not found
+
+  /memories/search:
+    post:
+      summary: Search memories
+      description: Search memories by text or semantic similarity
+      tags:
+        - Memories
+        - Search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchMemoriesRequest'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchMemoriesResponse'
+
+  /memories/{memoryId}/repair:
+    post:
+      summary: Repair memory
+      description: Trigger repair process for a memory
+      tags:
+        - Memories
+        - Repair
+      parameters:
+        - name: memoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Repair started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairResult'
+        '404':
+          description: Memory not found
+
+  /memories/{memoryId}/contradictions:
+    get:
+      summary: Get contradictions
+      description: Get all contradictions detected for a memory
+      tags:
+        - Memories
+        - Contradictions
+      parameters:
+        - name: memoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of contradictions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contradictions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Contradiction'
+                  count:
+                    type: integer
+
+  /memories/{memoryId}/audit:
+    get:
+      summary: Get audit trail
+      description: Get immutable audit trail for a memory
+      tags:
+        - Memories
+        - Audit
+      parameters:
+        - name: memoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Audit entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        timestamp:
+                          type: string
+                          format: date-time
+                        operation:
+                          type: string
+                        userId:
+                          type: string
+                        changes:
+                          type: object
+
+  /agents:
+    post:
+      summary: Register agent
+      description: Register a new AI agent with the tenant
+      tags:
+        - Agents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - type
+              properties:
+                name:
+                  type: string
+                type:
+                  type: string
+                  enum: [LLM, MULTI_AGENT, SPECIALIZED]
+                metadata:
+                  type: object
+      responses:
+        '201':
+          description: Agent registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+
+    get:
+      summary: List agents
+      description: List all agents for the tenant
+      tags:
+        - Agents
+      responses:
+        '200':
+          description: List of agents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  agents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Agent'
+                  total:
+                    type: integer
+
+  /agents/{agentId}:
+    get:
+      summary: Get agent
+      description: Get details for a specific agent
+      tags:
+        - Agents
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Agent details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+
+  /metrics/usage:
+    get:
+      summary: Get usage metrics
+      description: Get current usage metrics for the tenant
+      tags:
+        - Metrics
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [TODAY, WEEK, MONTH, YEAR]
+            default: MONTH
+      responses:
+        '200':
+          description: Usage metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  memoriesCreated:
+                    type: integer
+                  memoriesSearched:
+                    type: integer
+                  storageUsedGB:
+                    type: number
+                  apiCallsCount:
+                    type: integer
+                  avgResponseTimeMs:
+                    type: number
+
+  /tenant:
+    get:
+      summary: Get tenant info
+      description: Get current tenant information and limits
+      tags:
+        - Tenant
+      responses:
+        '200':
+          description: Tenant information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+
+tags:
+  - name: System
+    description: System health and status
+  - name: Authentication
+    description: API authentication and tokens
+  - name: Memories
+    description: Core memory operations
+  - name: Search
+    description: Memory search functionality
+  - name: Repair
+    description: Memory repair operations
+  - name: Contradictions
+    description: Contradiction detection
+  - name: Audit
+    description: Audit trail and compliance
+  - name: Agents
+    description: AI agent management
+  - name: Metrics
+    description: Usage and performance metrics
+  - name: Tenant
+    description: Tenant configuration

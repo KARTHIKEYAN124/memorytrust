@@ -1,0 +1,334 @@
+# Prometheus Alert Rules for MemoryTrust
+# Defines SLOs, alert conditions, and severity levels
+
+groups:
+  # =====================================================================
+  # Memory Core Service Alerts
+  # =====================================================================
+  - name: memory_core_alerts
+    interval: 30s
+    rules:
+      # High API latency alert (P95 > 1000ms)
+      - alert: HighAPILatency
+        expr: histogram_quantile(0.95, memorytrust_api_latency) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          service: memory-core
+        annotations:
+          summary: "High API latency detected"
+          description: "P95 API latency is {{ $value }}ms (threshold: 1000ms)"
+
+      # Critical API latency alert (P99 > 2000ms)
+      - alert: CriticalAPILatency
+        expr: histogram_quantile(0.99, memorytrust_api_latency) > 2000
+        for: 2m
+        labels:
+          severity: critical
+          service: memory-core
+        annotations:
+          summary: "Critical API latency detected"
+          description: "P99 API latency is {{ $value }}ms (threshold: 2000ms)"
+
+      # Memory repair success rate below threshold
+      - alert: LowMemoryRepairSuccessRate
+        expr: (memorytrust_repair_success_total / (memorytrust_repair_success_total + memorytrust_repair_failure_total)) < 0.8
+        for: 10m
+        labels:
+          severity: warning
+          service: memory-core
+        annotations:
+          summary: "Low memory repair success rate"
+          description: "Repair success rate is {{ $value | humanizePercentage }} (threshold: 80%)"
+
+      # Critical memory repair failure
+      - alert: HighMemoryRepairFailureRate
+        expr: (memorytrust_repair_failure_total / (memorytrust_repair_success_total + memorytrust_repair_failure_total)) > 0.3
+        for: 5m
+        labels:
+          severity: critical
+          service: memory-core
+        annotations:
+          summary: "High memory repair failure rate"
+          description: "Repair failure rate is {{ $value | humanizePercentage }} (threshold: 30%)"
+
+      # Low cache hit ratio
+      - alert: LowCacheHitRatio
+        expr: (memorytrust_cache_hits_total / (memorytrust_cache_hits_total + memorytrust_cache_misses_total)) < 0.6
+        for: 10m
+        labels:
+          severity: warning
+          service: memory-core
+        annotations:
+          summary: "Low cache hit ratio"
+          description: "Cache hit ratio is {{ $value | humanizePercentage }} (threshold: 60%)"
+
+      # Security event spike
+      - alert: SecurityEventSpike
+        expr: rate(memorytrust_security_events_total[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: memory-core
+        annotations:
+          summary: "Security event spike detected"
+          description: "Security events detected at {{ $value }}/sec"
+
+      # Unauthorized access attempts
+      - alert: UnauthorizedAccessAttempts
+        expr: rate(memorytrust_unauthorized_access_total[5m]) > 0.5
+        for: 2m
+        labels:
+          severity: critical
+          service: memory-core
+        annotations:
+          summary: "Unauthorized access attempts detected"
+          description: "{{ $value | humanize }} unauthorized access attempts per second"
+
+      # Threat detection alert
+      - alert: ThreatDetected
+        expr: rate(memorytrust_threats_detected_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: memory-core
+        annotations:
+          summary: "Threat detected"
+          description: "{{ $value | humanize }} threats detected per second"
+
+      # Memory contradiction detected
+      - alert: MemoryContradictionDetected
+        expr: rate(memorytrust_memory_contradictions_detected_total[5m]) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          service: memory-core
+        annotations:
+          summary: "Memory contradictions detected"
+          description: "{{ $value | humanize }} memory contradictions per second"
+
+  # =====================================================================
+  # Database Alerts
+  # =====================================================================
+  - name: database_alerts
+    interval: 30s
+    rules:
+      # High database latency
+      - alert: HighDatabaseLatency
+        expr: histogram_quantile(0.95, memorytrust_database_query_duration) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          service: database
+        annotations:
+          summary: "High database query latency"
+          description: "P95 query latency is {{ $value }}ms (threshold: 1000ms)"
+
+      # Database error rate
+      - alert: HighDatabaseErrorRate
+        expr: rate(memorytrust_database_errors_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+          service: database
+        annotations:
+          summary: "High database error rate"
+          description: "{{ $value | humanize }} database errors per second"
+
+      # Database connection pool exhaustion
+      - alert: DatabaseConnectionPoolExhaustion
+        expr: memorytrust_database_connections_active / 100 > 0.9
+        for: 5m
+        labels:
+          severity: critical
+          service: database
+        annotations:
+          summary: "Database connection pool near exhaustion"
+          description: "{{ $value | humanizePercentage }} of connection pool exhausted"
+
+  # =====================================================================
+  # Kafka Alerts
+  # =====================================================================
+  - name: kafka_alerts
+    interval: 30s
+    rules:
+      # High consumer lag
+      - alert: HighKafkaConsumerLag
+        expr: memorytrust_kafka_consumer_lag_messages > 1000
+        for: 10m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "High Kafka consumer lag"
+          description: "Consumer lag is {{ $value }} messages (threshold: 1000)"
+
+      # Critical consumer lag
+      - alert: CriticalKafkaConsumerLag
+        expr: memorytrust_kafka_consumer_lag_messages > 5000
+        for: 5m
+        labels:
+          severity: critical
+          service: kafka
+        annotations:
+          summary: "Critical Kafka consumer lag"
+          description: "Consumer lag is {{ $value }} messages (threshold: 5000)"
+
+      # High producer lag
+      - alert: HighKafkaProducerLag
+        expr: memorytrust_kafka_producer_lag_messages > 500
+        for: 10m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "High Kafka producer lag"
+          description: "Producer lag is {{ $value }} messages"
+
+  # =====================================================================
+  # System Resource Alerts
+  # =====================================================================
+  - name: system_resource_alerts
+    interval: 30s
+    rules:
+      # High memory usage
+      - alert: HighMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+          resource: memory
+        annotations:
+          summary: "High system memory usage"
+          description: "Memory usage is {{ $value | humanizePercentage }} (threshold: 85%)"
+
+      # Critical memory usage
+      - alert: CriticalMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.95
+        for: 5m
+        labels:
+          severity: critical
+          resource: memory
+        annotations:
+          summary: "Critical system memory usage"
+          description: "Memory usage is {{ $value | humanizePercentage }} (threshold: 95%)"
+
+      # High disk usage
+      - alert: HighDiskUsage
+        expr: (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs"}) > 0.80
+        for: 10m
+        labels:
+          severity: warning
+          resource: disk
+        annotations:
+          summary: "High disk usage"
+          description: "Disk usage is {{ $value | humanizePercentage }} on {{ $labels.device }} (threshold: 80%)"
+
+      # Critical disk usage
+      - alert: CriticalDiskUsage
+        expr: (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs"}) > 0.95
+        for: 5m
+        labels:
+          severity: critical
+          resource: disk
+        annotations:
+          summary: "Critical disk usage"
+          description: "Disk usage is {{ $value | humanizePercentage }} on {{ $labels.device }} (threshold: 95%)"
+
+      # High CPU usage
+      - alert: HighCPUUsage
+        expr: (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)) > 0.80
+        for: 10m
+        labels:
+          severity: warning
+          resource: cpu
+        annotations:
+          summary: "High CPU usage"
+          description: "CPU usage is {{ $value | humanizePercentage }} (threshold: 80%)"
+
+      # Critical CPU usage
+      - alert: CriticalCPUUsage
+        expr: (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)) > 0.95
+        for: 5m
+        labels:
+          severity: critical
+          resource: cpu
+        annotations:
+          summary: "Critical CPU usage"
+          description: "CPU usage is {{ $value | humanizePercentage }} (threshold: 95%)"
+
+  # =====================================================================
+  # Service Availability Alerts
+  # =====================================================================
+  - name: service_availability_alerts
+    interval: 30s
+    rules:
+      # Memory Core service down
+      - alert: MemoryCoreServiceDown
+        expr: up{job="memory-core"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: memory-core
+        annotations:
+          summary: "Memory Core service is down"
+          description: "Memory Core has been unreachable for more than 2 minutes"
+
+      # AI Engine service down
+      - alert: AIEngineServiceDown
+        expr: up{job="ai-engine"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: ai-engine
+        annotations:
+          summary: "AI Engine service is down"
+          description: "AI Engine has been unreachable for more than 2 minutes"
+
+      # Database service down
+      - alert: DatabaseDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: database
+        annotations:
+          summary: "Database service is down"
+          description: "PostgreSQL has been unreachable for more than 1 minute"
+
+      # Kafka service down
+      - alert: KafkaDown
+        expr: up{job="kafka"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: kafka
+        annotations:
+          summary: "Kafka service is down"
+          description: "Kafka has been unreachable for more than 2 minutes"
+
+  # =====================================================================
+  # SLO Recording Rules
+  # =====================================================================
+  - name: slo_recording_rules
+    interval: 15s
+    rules:
+      # API availability SLO (99.9%)
+      - record: slo:api_availability:99_9
+        expr: (sum(rate(http_requests_total{status=~"2.."}[5m])) / sum(rate(http_requests_total[5m]))) * 100
+
+      # Repair success rate SLO (90%)
+      - record: slo:repair_success_rate:90
+        expr: (memorytrust_repair_success_total / (memorytrust_repair_success_total + memorytrust_repair_failure_total)) * 100
+
+      # Cache hit ratio SLO (70%)
+      - record: slo:cache_hit_ratio:70
+        expr: (memorytrust_cache_hits_total / (memorytrust_cache_hits_total + memorytrust_cache_misses_total)) * 100
+
+      # API latency P95 SLO (500ms)
+      - record: slo:api_latency_p95:500ms
+        expr: histogram_quantile(0.95, memorytrust_api_latency)
+
+      # Database query latency P95 SLO (200ms)
+      - record: slo:database_latency_p95:200ms
+        expr: histogram_quantile(0.95, memorytrust_database_query_duration)

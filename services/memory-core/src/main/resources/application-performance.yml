@@ -1,0 +1,247 @@
+# Performance Optimization Configuration Profile
+# Usage: Enable with --spring.profiles.active=performance
+
+spring:
+  # Optimized JPA/Hibernate Configuration
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        use_sql_comments: true
+        # Batch Processing Optimization
+        jdbc:
+          batch_size: 50  # Increased from default for better batching
+          fetch_size: 100  # Increased for better retrieval performance
+          batch_versioned_data: true
+        order_inserts: true
+        order_updates: true
+        # Connection Pooling
+        jdbc.connection.provider_class: com.zaxxer.hikari.HikariConnection
+        # Query Optimization
+        query:
+          in_clause_parameter_padding: true
+        # Statistics and Monitoring
+        generate_statistics: true
+
+  # Optimized DataSource (HikariCP)
+  datasource:
+    hikari:
+      maximum-pool-size: 30  # Optimized pool size
+      minimum-idle: 10       # Minimum idle connections
+      connection-timeout: 30000  # 30 seconds
+      idle-timeout: 600000   # 10 minutes
+      max-lifetime: 1800000  # 30 minutes
+      auto-commit: true
+      leak-detection-threshold: 60000  # 1 minute
+      thread-factory: com.zaxxer.hikari.util.UtilityElf$DefaultThreadFactory
+
+  # Redis Caching Optimization
+  redis:
+    host: localhost
+    port: 6379
+    timeout: 5000  # Increased timeout
+    password: ${REDIS_PASSWORD:}
+    database: 0
+    lettuce:
+      pool:
+        max-active: 20  # Increased for better throughput
+        max-idle: 10
+        min-idle: 5
+        max-wait: 2000ms  # Timeout for getting a connection
+      shutdown-timeout: 2000ms
+
+  # Cache Configuration
+  cache:
+    type: redis
+    redis:
+      time-to-live: 1800000  # 30 minutes default TTL
+      cache-null-values: false
+      key-prefix: "cache:"
+      use-key-prefix: true
+
+  # Kafka Optimization
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      compression-type: snappy  # Compression for better throughput
+      properties:
+        linger.ms: 50  # Increased for better batching
+        batch.size: 32768  # 32KB batch size
+        buffer.memory: 67108864  # 64MB buffer
+        max.in.flight.requests.per.connection: 5
+
+    consumer:
+      bootstrap-servers: localhost:9092
+      group-id: memory-core-consumer-group-performance
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+        fetch.min.bytes: 1024  # 1KB minimum fetch
+        fetch.max.wait.ms: 500  # Max wait for fetch
+        session.timeout.ms: 30000
+        heartbeat.interval.ms: 10000
+      auto-offset-reset: earliest
+      enable-auto-commit: true
+      max-poll-records: 500  # Process up to 500 records per poll
+
+    listener:
+      type: batch
+      poll-timeout: 5000
+      concurrency: 8  # Number of parallel consumers
+
+# Actuator and Metrics Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus,threaddump,loggers
+  endpoint:
+    health:
+      show-details: when-authorized
+      enabled: true
+    metrics:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    distribution:
+      percentiles-histogram:
+        memory.query.execution: true
+        memory.cache.hits: true
+        memory.cache.misses: true
+      slo:
+        memory.query.execution: 50ms,100ms,250ms,500ms
+    tags:
+      application: memory-core-performance
+
+# Server Configuration for Performance
+server:
+  port: 8081
+  servlet:
+    context-path: /api
+    max-http-post-size: 20971520  # 20MB max POST size
+  compression:
+    enabled: true
+    min-response-size: 1024  # Compress responses > 1KB
+    mime-types: application/json,application/xml,text/html,text/xml,text/plain
+  tomcat:
+    threads:
+      max: 200  # Maximum thread pool size
+      min-spare: 50  # Minimum thread pool size
+    max-connections: 10000
+    accept-count: 100
+    max-http-post-size: 20971520
+    processor-cache: 500
+
+# Application-Specific Performance Configuration
+app:
+  memory:
+    max-size-mb: 500  # Increased for performance testing
+    retention-days: 365
+    batch-size: 1000  # Larger batch size for optimization
+    cache-enabled: true
+    cache-ttl-seconds: 1800  # 30 minutes
+
+  performance:
+    # Query optimization settings
+    query:
+      slow-query-threshold-ms: 100
+      enable-query-cache: true
+      prepared-statement-cache-size: 500
+
+    # Batch processing settings
+    batch:
+      max-batch-size: 10000
+      thread-pool-size: 8
+      queue-capacity: 10000
+      timeout-minutes: 30
+
+    # Cache settings
+    cache:
+      l1-max-size: 2000
+      l2-ttl-minutes: 30
+      enable-cache-warmup: true
+      cache-warmup-size: 500
+
+    # Monitoring settings
+    monitoring:
+      enable-performance-metrics: true
+      metrics-collection-interval-seconds: 60
+      slow-query-tracking-enabled: true
+      cache-hit-ratio-tracking-enabled: true
+
+  security:
+    quarantine-retention-days: 90
+
+  provenance:
+    tracking-enabled: true
+
+  kafka:
+    topics:
+      memory-ingestion: memory-ingestion-events
+      memory-retrieval: memory-retrieval-events
+      security-incidents: security-incident-events
+      provenance-events: provenance-events
+
+# Logging Configuration
+logging:
+  level:
+    root: INFO
+    com.memorytrust: DEBUG
+    com.memorytrust.core.service.PerformanceOptimizationService: DEBUG
+    com.memorytrust.core.service.BatchProcessingService: DEBUG
+    com.memorytrust.core.service.CacheStrategyService: DEBUG
+    org.springframework.web: INFO
+    org.springframework.security: INFO
+    org.springframework.cache: DEBUG
+    org.springframework.data.redis: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.apache.kafka: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/memory-core-performance.log
+    max-size: 50MB
+    max-history: 30
+
+# OpenTelemetry Configuration
+otel:
+  javaagent:
+    enabled: true
+  traces:
+    exporter: jaeger
+  exporter:
+    jaeger:
+      endpoint: http://localhost:14250
+  metrics:
+    exporter: prometheus
+  logs:
+    exporter: none
+  sdk:
+    disabled: false
+  instrumentation:
+    jdbc:
+      enabled: true
+    kafka:
+      enabled: true
+    redis:
+      enabled: true
+
+# Error Handling
+server:
+  error:
+    include-stacktrace: never
+    include-message: always
+    include-binding-errors: always

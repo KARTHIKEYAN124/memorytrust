@@ -1,0 +1,132 @@
+# Prometheus Configuration for MemoryTrust
+# Global Prometheus scrape configuration with 15s intervals
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'memorytrust'
+    environment: 'development'
+
+# Alert manager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - 'localhost:9093'
+
+# Alert rules
+rule_files:
+  - '/etc/prometheus/rules/*.yml'
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Memory Core Service (Java Spring Boot)
+  - job_name: 'memory-core'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['memory-core:8080']
+    metrics_path: '/actuator/prometheus'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+      - source_labels: [__scheme__]
+        target_label: scheme
+    # Service discovery for memory-core
+    service_discovery_configs:
+      - static_configs:
+          - targets: ['memory-core:8080']
+            labels:
+              service: 'memory-core'
+              component: 'api'
+
+  # AI Engine Service (Python FastAPI)
+  - job_name: 'ai-engine'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['ai-engine:8000']
+    metrics_path: '/metrics'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # Memory Worker Service
+  - job_name: 'memory-worker'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['memory-worker:8000']
+    metrics_path: '/metrics'
+
+  # PostgreSQL Exporter
+  - job_name: 'postgres'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # Redis Exporter
+  - job_name: 'redis'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['redis-exporter:9121']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # Kafka Exporter
+  - job_name: 'kafka'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['kafka-exporter:9308']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # Node Exporter
+  - job_name: 'node'
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['node-exporter:9100']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # Docker Daemon (if docker socket available)
+  - job_name: 'docker'
+    scrape_interval: 60s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['localhost:9323']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+remote_write:
+  # Optional: Remote storage configuration
+  # - url: "http://remote-prometheus:9009/api/v1/write"
+  #   queue_config:
+  #     capacity: 10000
+  #     max_shards: 200
+  #     min_shards: 1
+  #     max_samples_per_send: 500
+  #     batch_send_wait: 5s
+  #     min_backoff: 30ms
+  #     max_backoff: 100ms
+
+remote_read:
+  # Optional: Remote read configuration
+  # - url: "http://remote-prometheus:9009/api/v1/read"
