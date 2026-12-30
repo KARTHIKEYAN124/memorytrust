@@ -133,6 +133,10 @@ public class PerformanceOptimizationService {
             log.error("Error optimizing connection pool", e);
             return PerformanceMetrics.ConnectionPoolOptimization.builder()
                     .error(e.getMessage())
+                    .recommendation(PerformanceMetrics.PoolOptimizationRecommendation.builder()
+                            .recommendedMaxPoolSize(10)
+                            .recommendedMinIdle(2)
+                            .build())
                     .build();
         }
     }

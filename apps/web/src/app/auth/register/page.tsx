@@ -1,13 +1,12 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Cookies from 'js-cookie';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useRegister } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -44,9 +43,9 @@ export default function RegisterPage() {
 
     try {
       const response = await register.mutateAsync(formData);
-      Cookies.set(process.env.NEXT_PUBLIC_JWT_STORAGE_KEY || 'memorytrust_token', response.token, {
-        expires: new Date(Date.now() + response.expiresIn * 1000),
-      });
+      if (response.token) localStorage.setItem('memorytrust_spring_access_token', response.token);
+      else if (response.user) localStorage.removeItem('memorytrust_spring_access_token');
+      else throw new Error('The server did not create a session.');
       router.push('/dashboard');
     } catch (err: any) {
       setError(err.response?.data?.error?.message || 'Registration failed. Please try again.');
@@ -119,22 +118,11 @@ export default function RegisterPage() {
                 required
               />
 
-              <div className="flex items-center gap-2">
-                <input type="checkbox" id="terms" className="w-4 h-4 rounded border-slate-300" required />
-                <label htmlFor="terms" className="text-sm text-slate-600">
-                  I agree to the{' '}
-                  <Link href="#" className="text-primary-600 hover:text-primary-700 font-medium">
-                    Terms of Service
-                  </Link>
-                </label>
-              </div>
+              <p className="text-sm text-slate-600">
+                Your account and memories are stored privately. Use a unique password. Email recovery is unavailable.
+              </p>
 
-              <Button
-                type="submit"
-                fullWidth
-                disabled={register.isPending}
-                className="mt-6"
-              >
+              <Button type="submit" fullWidth disabled={register.isPending} className="mt-6">
                 {register.isPending ? 'Creating account...' : 'Create Account'}
               </Button>
             </form>

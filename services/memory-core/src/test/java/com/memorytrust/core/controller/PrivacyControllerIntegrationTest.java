@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -19,9 +20,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(com.memorytrust.core.TestConfiguration.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@WithMockUser(roles = "ADMIN")
 class PrivacyControllerIntegrationTest {
 
     @Autowired
@@ -54,11 +57,13 @@ class PrivacyControllerIntegrationTest {
         // Create organization
         testOrganization = new Organization();
         testOrganization.setName("Test Org");
+        testOrganization.setSlug("privacy-test-org");
         testOrganization = organizationRepository.save(testOrganization);
 
         // Create workspace
         testWorkspace = new Workspace();
         testWorkspace.setName("Test Workspace");
+        testWorkspace.setSlug("privacy-test-workspace");
         testWorkspace.setOrganization(testOrganization);
         testWorkspace = workspaceRepository.save(testWorkspace);
 
@@ -96,6 +101,7 @@ class PrivacyControllerIntegrationTest {
         mockMvc.perform(post("/v1/privacy/deletion-requests")
                 .param("memoryId", testMemory.getId().toString())
                 .param("workspaceId", testWorkspace.getId().toString())
+                .param("userId", "user123")
                 .content(body)
                 .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isCreated());
@@ -104,6 +110,7 @@ class PrivacyControllerIntegrationTest {
     @Test
     void testGetDeletionRequestStatus() throws Exception {
         DeletionRequest deletionRequest = new DeletionRequest();
+        deletionRequest.setUserId("user123");
         deletionRequest.setWorkspace(testWorkspace);
         deletionRequest.setMemoryId(testMemory.getId());
         deletionRequest.setStatus(DeletionRequest.DeletionStatus.PENDING);
@@ -160,6 +167,7 @@ class PrivacyControllerIntegrationTest {
     @Test
     void testGetDerivedMemories() throws Exception {
         DeletionRequest deletionRequest = new DeletionRequest();
+        deletionRequest.setUserId("user123");
         deletionRequest.setWorkspace(testWorkspace);
         deletionRequest.setMemoryId(testMemory.getId());
         deletionRequest.setStatus(DeletionRequest.DeletionStatus.PENDING);

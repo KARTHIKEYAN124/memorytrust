@@ -76,6 +76,7 @@ public class PrivacyController {
     public ResponseEntity<Map<String, Object>> requestMemoryDeletion(
             @RequestParam Long memoryId,
             @RequestParam Long workspaceId,
+            @RequestParam String userId,
             @RequestBody Map<String, String> body) {
 
         log.info("Processing memory deletion request for memory: {} in workspace: {}", memoryId, workspaceId);
@@ -84,7 +85,8 @@ public class PrivacyController {
         String deletionTypeStr = body.getOrDefault("deletionType", "SOFT_DELETE");
         DeletionRequest.DeletionType deletionType = DeletionRequest.DeletionType.valueOf(deletionTypeStr);
 
-        DeletionRequest deletionRequest = privacyService.requestMemoryDeletion(memoryId, workspaceId, reason, deletionType);
+        DeletionRequest deletionRequest = privacyService.requestMemoryDeletion(
+            memoryId, workspaceId, userId, reason, deletionType);
 
         Map<String, Object> response = new HashMap<>();
         response.put("requestId", deletionRequest.getId());

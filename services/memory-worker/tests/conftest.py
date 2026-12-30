@@ -5,11 +5,59 @@ import os
 from typing import AsyncGenerator
 
 import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from src.database import db
+from src.services.cache_service import cache_service
+from src.services.embedding_service import embedding_service
 
 # Set up test environment
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DEBUG"] = "true"
 os.environ["LOG_LEVEL"] = "DEBUG"
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def initialize_worker_services():
+    """Use isolated in-memory infrastructure for handler tests."""
+    db._async_engine = create_async_engine(
+        "sqlite+aiosqlite://",
+        poolclass=StaticPool,
+        connect_args={"check_same_thread": False},
+    )
+    await db.initialize()
+    from src.database import Base
+    async with db._async_engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    class TestModel:
+        def encode(self, text, **kwargs):
+            import numpy as np
+            return np.asarray([float(len(text)), 1.0], dtype=float)
+
+    embedding_service.model = TestModel()
+    embedding_service._initialized = True
+    class TestCache:
+        async def set(self, key, value, ttl=None):
+            pass
+
+        async def delete(self, key):
+            pass
+
+        async def invalidate_pattern(self, pattern):
+            return 0
+
+    cache_service.redis_client = TestCache()
+
+    yield
+
+    await db.close()
+    db.session_factory = None
+    embedding_service.model = None
+    embedding_service._initialized = False
+    cache_service.redis_client = None
 
 
 @pytest.fixture(scope="session")

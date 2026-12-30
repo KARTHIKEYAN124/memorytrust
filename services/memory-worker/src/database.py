@@ -1,10 +1,9 @@
 """Database configuration and session management."""
 
-import logging
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Optional
+from typing import AsyncGenerator
 
-from sqlalchemy import create_engine
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -21,7 +20,6 @@ class Database:
 
     def __init__(self):
         """Initialize database manager."""
-        self.engine = None
         self.session_factory = None
         self._async_engine = None
 
@@ -33,14 +31,19 @@ class Database:
         )
 
         try:
-            # Create async engine
-            self._async_engine = create_async_engine(
-                settings.database.url.replace("postgresql+psycopg2://", "postgresql+asyncpg://"),
-                echo=settings.database.echo,
-                pool_size=settings.database.pool_size,
-                max_overflow=settings.database.max_overflow,
-                connect_args={"timeout": settings.database.connection_timeout},
-            )
+            if self._async_engine is None:
+                # Create async engine
+                self._async_engine = create_async_engine(
+                    settings.database.url.replace(
+                        "postgresql+psycopg2://", "postgresql+asyncpg://"
+                    ).replace("postgresql://", "postgresql+asyncpg://"),
+                    echo=settings.database.echo,
+                    pool_size=settings.database.pool_size,
+                    max_overflow=settings.database.max_overflow,
+                    connect_args={"timeout": settings.database.connection_timeout},
+                )
+            async with self._async_engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
 
             # Create session factory
             self.session_factory = sessionmaker(

@@ -1,461 +1,250 @@
-/**
- * MemoryTrust SDK Client for TypeScript.
- */
-
-import { APIClient, APIClientConfig } from "./api";
+/** MemoryTrust client targeting the Spring API, with local-demo compatibility. */
+import { APIClient, APIClientConfig } from "./api.js";
 import {
-  ConflictReport,
-  ConflictType,
-  Memory,
-  MemoryHistory,
-  MemoryStatus,
-  MemoryTrustAssessment,
-  RepairRequest,
-  SearchQuery,
-  SearchResponse,
-  TrustLevel,
-  VerificationMethod,
-  VerificationResult,
-} from "./types";
+  AuthResponse, ConflictReport, ConflictResolution, ConflictType, Memory, MemoryHistory,
+  MemoryPage, MemoryStatus, MemoryTrustAssessment, Provenance, RepairRequest, SearchQuery,
+  SearchResponse, TrustLevel, VerificationMethod, VerificationResult,
+} from "./types.js";
 
-export interface MemoryTrustConfig extends APIClientConfig {
-  apiKey: string;
-  baseURL: string;
-}
+export interface MemoryTrustConfig extends APIClientConfig { workspaceId?: number; }
+type Dict = Record<string, any>;
 
-/**
- * MemoryTrust client for managing memories, verification, and conflict resolution.
- */
+const date = (value: unknown): Date | undefined => value ? new Date(value as string) : undefined;
+
 export class MemoryTrust {
   private apiClient: APIClient;
+  private workspaceId?: number;
+  private demo: boolean;
 
   constructor(config: MemoryTrustConfig) {
-    if (!config.baseURL) {
-      throw new Error("baseURL is required");
-    }
-    if (!config.apiKey) {
-      throw new Error("apiKey is required");
-    }
-
+    if (!(config.baseURL ?? config.baseUrl ?? config.apiUrl)) throw new Error("baseURL, baseUrl, or apiUrl is required");
     this.apiClient = new APIClient(config);
+    this.workspaceId = config.workspaceId;
+    this.demo = config.demo ?? false;
   }
 
-  /**
-   * Close the client and cleanup resources.
-   */
-  close(): void {
-    this.apiClient.close();
+  close(): void { this.apiClient.close(); }
+
+  private workspace(workspaceId?: number): number | undefined {
+    return workspaceId ?? this.workspaceId;
   }
 
-  /**
-   * Add a new memory to the system.
-   *
-   * @param agentId - ID of the agent adding the memory
-   * @param content - The memory content
-   * @param tags - Optional tags for categorization
-   * @param provenance - Optional provenance information
-   * @param expiresAt - Optional expiration time
-   * @returns The created Memory object
-   * @throws ValidationError if parameters are invalid
-   * @throws APIError if the API request fails
-   */
-  async addMemory(
-    agentId: string,
-    content: string,
-    options?: {
-      tags?: string[];
-      provenance?: Record<string, unknown>;
-      expiresAt?: Date;
-    }
-  ): Promise<Memory> {
-    if (!agentId) {
-      throw new Error("agentId is required");
-    }
-    if (!content) {
-      throw new Error("content is required");
-    }
+  private requiredWorkspace(workspaceId?: number): number {
+    const value = this.workspace(workspaceId);
+    if (value === undefined) throw new Error("workspaceId is required by the Spring API");
+    return value;
+  }
 
-    const data = {
-      agent_id: agentId,
-      content,
-      tags: options?.tags || [],
+  private parseMemory(value: Dict): Memory {
+    const provenance = value.provenance ? {
+      sourceId: value.provenance.sourceId ?? value.provenance.source_id ?? "",
+      sourceType: value.provenance.sourceType ?? value.provenance.source_type ?? "",
+      sourceUrl: value.provenance.sourceUrl ?? value.provenance.source_url,
+      capturedAt: date(value.provenance.capturedAt ?? value.provenance.captured_at ?? value.provenance.timestamp),
+      capturedBy: value.provenance.capturedBy ?? value.provenance.captured_by ?? value.provenance.sourceAgent ?? "",
+      checksum: value.provenance.checksum ?? "", metadata: value.provenance.metadata,
+    } as Provenance : undefined;
+    return {
+      id: String(value.id), externalId: value.externalId ?? value.external_id,
+      workspaceId: value.workspaceId ?? value.workspace_id, agentId: value.agentId ?? value.agent_id ?? "",
+      content: value.content, summary: value.summary, category: value.category,
+      tags: value.tags ?? [], provenance, status: value.status ?? MemoryStatus.CANDIDATE,
+      trustLevel: value.trustLevel ?? value.trust_level, trustScore: value.trustScore ?? value.trust_score,
+      sourceContext: value.sourceContext ?? value.source_context,
+      createdAt: date(value.createdAt ?? value.created_at)!, updatedAt: date(value.updatedAt ?? value.updated_at)!,
+      expiresAt: date(value.expiresAt ?? value.expires_at), embeddings: value.embeddings,
+      relatedMemoryIds: value.relatedMemoryIds ?? value.related_memory_ids ?? [], metadata: value.metadata ?? {},
     };
+  }
 
-    if (options?.provenance) {
-      Object.assign(data, { provenance: options.provenance });
-    }
-    if (options?.expiresAt) {
-      Object.assign(data, { expires_at: options.expiresAt.toISOString() });
-    }
+  private page(response: unknown): { items: Dict[]; total: number; page?: number; size?: number; totalPages?: number } {
+    if (Array.isArray(response)) return { items: response, total: response.length };
+    const value = response as Dict;
+    const items = value.content ?? value.data ?? value.memories ?? [];
+    return { items, total: value.totalElements ?? value.totalCount ?? value.total ?? items.length,
+      page: value.number ?? value.page, size: value.size ?? value.limit, totalPages: value.totalPages };
+  }
 
-    const response = await this.apiClient.post<Memory>("/memories", data);
+  async register(username: string, email: string, password: string, options?: {
+    firstName?: string; lastName?: string; name?: string; confirmPassword?: string;
+  }): Promise<AuthResponse> {
+    const response = await this.apiClient.post<AuthResponse>("/auth/register", {
+      username, email, password, firstName: options?.firstName, lastName: options?.lastName,
+      name: options?.name ?? ([options?.firstName, options?.lastName].filter(Boolean).join(" ") || username),
+      confirmPassword: options?.confirmPassword ?? password,
+    });
+    return this.applyAuth(response.data);
+  }
+
+  async login(usernameOrEmail: string, password: string): Promise<AuthResponse> {
+    const response = await this.apiClient.post<AuthResponse>("/auth/login", { usernameOrEmail, email: usernameOrEmail, password });
+    return this.applyAuth(response.data);
+  }
+
+  private applyAuth(value: AuthResponse): AuthResponse {
+    const auth = { ...value };
+    if (auth.user) {
+      auth.userId = String(auth.user.id); auth.email = auth.user.email; auth.username = auth.user.name;
+    }
+    if (auth.accessToken) this.apiClient.setAccessToken(auth.accessToken);
+    return auth;
+  }
+
+  async logout(): Promise<void> {
+    await this.apiClient.post<unknown>("/auth/logout", {});
+    this.apiClient.clearSession();
+  }
+
+  async addMemory(agentId: string, content: string, options?: {
+    tags?: string[]; provenance?: Record<string, unknown>; expiresAt?: Date;
+    workspaceId?: number; externalId?: string; metadata?: Record<string, string>;
+  }): Promise<Memory> {
+    if (!agentId) throw new Error("agentId is required");
+    if (!content) throw new Error("content is required");
+    const data: Dict = { agentId, content, tags: options?.tags ?? [], externalId: options?.externalId ?? globalThis.crypto.randomUUID() };
+    const workspaceId = this.workspace(options?.workspaceId);
+    if (workspaceId !== undefined) data.workspaceId = workspaceId;
+    if (options?.provenance) data.sourceContext = options.provenance.sourceContext ?? options.provenance.source_context ?? JSON.stringify(options.provenance);
+    if (options?.expiresAt) data.expiresAt = options.expiresAt.toISOString();
+    if (options?.metadata) data.metadata = options.metadata;
+    const response = await this.apiClient.post<Dict>("/memories", data);
     return this.parseMemory(response.data);
   }
 
-  /**
-   * Search for memories matching criteria.
-   *
-   * @param query - Search query object
-   * @returns Search results with matching memories and scores
-   * @throws ValidationError if query parameters are invalid
-   * @throws APIError if the API request fails
-   */
-  async searchMemories(query: SearchQuery): Promise<SearchResponse> {
-    const params: Record<string, unknown> = {
-      query: query.query,
-      limit: query.limit || 10,
-      offset: query.offset || 0,
-    };
-
-    if (query.tags && query.tags.length > 0) {
-      params.tags = query.tags.join(",");
-    }
-    if (query.status) {
-      params.status = query.status;
-    }
-    if (query.trustLevelMin) {
-      params.trust_level_min = query.trustLevelMin;
-    }
-    if (query.createdAfter) {
-      params.created_after = query.createdAfter.toISOString();
-    }
-    if (query.createdBefore) {
-      params.created_before = query.createdBefore.toISOString();
-    }
-
-    const response = await this.apiClient.get<SearchResponse>("/memories/search", params);
-    return this.parseSearchResponse(response.data);
+  async listMemories(options?: { workspaceId?: number; page?: number; size?: number }): Promise<MemoryPage> {
+    const page = options?.page ?? 0, size = options?.size ?? 20;
+    const response = this.demo
+      ? await this.apiClient.get<unknown>("/memories", { page: page + 1, limit: size })
+      : await this.apiClient.get<unknown>(`/memories/workspace/${this.requiredWorkspace(options?.workspaceId)}`, { page, size });
+    const value = this.page(response.data);
+    return { memories: value.items.map((item) => this.parseMemory(item)), totalCount: value.total,
+      page: value.page ?? page, size: value.size ?? size, totalPages: value.totalPages ?? Math.ceil(value.total / size) };
   }
 
-  /**
-   * Retrieve a specific memory by ID.
-   *
-   * @param memoryId - ID of the memory to retrieve
-   * @returns The Memory object
-   * @throws NotFoundError if the memory is not found
-   * @throws APIError if the API request fails
-   */
-  async getMemory(memoryId: string): Promise<Memory> {
-    const response = await this.apiClient.get<Memory>(`/memories/${memoryId}`);
+  async searchMemories(query: SearchQuery, workspaceId?: number): Promise<SearchResponse> {
+    const limit = query.limit ?? 10, offset = query.offset ?? 0;
+    const response = this.demo
+      ? await this.apiClient.get<unknown>("/memories/search", { query: query.query, limit, offset,
+          tags: query.tags?.join(","), status: query.status })
+      : await this.apiClient.get<unknown>(`/memories/workspace/${this.requiredWorkspace(workspaceId)}`,
+          { page: Math.floor(offset / limit), size: limit });
+    const value = this.page(response.data);
+    let memories = value.items.map((item) => this.parseMemory(item));
+    if (!this.demo) memories = memories.filter((memory) => memory.content.toLowerCase().includes(query.query.toLowerCase())
+      && (!query.tags?.length || query.tags.some((tag) => memory.tags.includes(tag)))
+      && (!query.status || memory.status === query.status));
+    return { memories, totalCount: this.demo ? value.total : memories.length, limit, offset, relevanceScores: {} };
+  }
+
+  async getMemory(memoryId: string, workspaceId?: number): Promise<Memory> {
+    const response = await this.apiClient.get<Dict>(`/memories/${memoryId}`,
+      this.demo ? {} : { workspaceId: this.requiredWorkspace(workspaceId) });
     return this.parseMemory(response.data);
   }
 
-  /**
-   * Update an existing memory.
-   *
-   * @param memoryId - ID of the memory to update
-   * @param options - Update options
-   * @returns The updated Memory object
-   * @throws NotFoundError if the memory is not found
-   * @throws ValidationError if the update is invalid
-   * @throws APIError if the API request fails
-   */
-  async updateMemory(
-    memoryId: string,
-    options?: {
-      content?: string;
-      tags?: string[];
-      status?: MemoryStatus;
-    }
-  ): Promise<Memory> {
-    const data: Record<string, unknown> = {};
-
-    if (options?.content !== undefined) {
-      data.content = options.content;
-    }
-    if (options?.tags !== undefined) {
-      data.tags = options.tags;
-    }
-    if (options?.status !== undefined) {
-      data.status = options.status;
-    }
-
-    const response = await this.apiClient.patch<Memory>(
-      `/memories/${memoryId}`,
-      data
-    );
+  async updateMemory(memoryId: string, options?: {
+    content?: string; tags?: string[]; status?: MemoryStatus; workspaceId?: number;
+    summary?: string; category?: string; metadata?: Record<string, string>; changeReason?: string;
+  }): Promise<Memory> {
+    let content = options?.content;
+    if (!this.demo && content === undefined) content = (await this.getMemory(memoryId, options?.workspaceId)).content;
+    const data: Dict = {};
+    for (const [key, value] of Object.entries({ content, tags: options?.tags,
+      status: options?.status, summary: options?.summary, category: options?.category,
+      metadata: options?.metadata, changeReason: options?.changeReason })) if (value !== undefined) data[key] = value;
+    const response = await this.apiClient.put<Dict>(`/memories/${memoryId}`, data,
+      this.demo ? {} : { workspaceId: this.requiredWorkspace(options?.workspaceId) });
     return this.parseMemory(response.data);
   }
 
-  /**
-   * Request deletion of a memory.
-   *
-   * @param memoryId - ID of the memory to delete
-   * @param reason - Optional reason for deletion
-   * @throws NotFoundError if the memory is not found
-   * @throws APIError if the API request fails
-   */
-  async deleteMemory(memoryId: string, reason?: string): Promise<void> {
-    const data: Record<string, unknown> = {};
-    if (reason) {
-      data.reason = reason;
-    }
-
-    await this.apiClient.delete(`/memories/${memoryId}`, data);
+  async deleteMemory(memoryId: string, reason?: string, workspaceId?: number): Promise<void> {
+    await this.apiClient.delete(`/memories/${memoryId}`, reason ? { reason } : {},
+      this.demo ? {} : { workspaceId: this.requiredWorkspace(workspaceId) });
   }
 
-  /**
-   * Verify the integrity and validity of a memory.
-   *
-   * @param memoryId - ID of the memory to verify
-   * @param verificationMethod - Optional specific verification method to use
-   * @returns VerificationResult with the verification outcome
-   * @throws NotFoundError if the memory is not found
-   * @throws APIError if the API request fails
-   */
-  async verifyMemory(
-    memoryId: string,
-    verificationMethod?: VerificationMethod
-  ): Promise<VerificationResult> {
-    const data: Record<string, unknown> = {};
-    if (verificationMethod) {
-      data.method = verificationMethod;
-    }
-
-    const response = await this.apiClient.post<VerificationResult>(
-      `/memories/${memoryId}/verify`,
-      data
-    );
-    return this.parseVerificationResult(response.data);
+  async verifyMemory(memoryId: string, verificationMethod?: VerificationMethod,
+    options?: { workspaceId?: number; approved?: boolean }): Promise<VerificationResult> {
+    const approved = options?.approved ?? true;
+    await this.apiClient.post(`/memories/${memoryId}/validate`, {},
+      { approved, ...(this.demo ? {} : { workspaceId: this.requiredWorkspace(options?.workspaceId) }) });
+    return { memoryId, verificationMethod: verificationMethod ?? VerificationMethod.SOURCE_VALIDATION,
+      isValid: approved, confidence: 0, details: {}, verifiedAt: new Date() };
   }
 
-  /**
-   * Get the change history of a memory.
-   *
-   * @param memoryId - ID of the memory
-   * @param limit - Maximum number of history entries to return
-   * @param offset - Offset for pagination
-   * @returns List of MemoryHistory entries
-   * @throws NotFoundError if the memory is not found
-   * @throws APIError if the API request fails
-   */
-  async getMemoryHistory(
-    memoryId: string,
-    limit: number = 10,
-    offset: number = 0
-  ): Promise<MemoryHistory[]> {
-    const params = { limit, offset };
-    const response = await this.apiClient.get<{ history: MemoryHistory[] }>(
-      `/memories/${memoryId}/history`,
-      params
-    );
-    return (response.data.history || []).map((item) => this.parseMemoryHistory(item));
+  async getMemoryHistory(memoryId: string, limit: number = 10, offset: number = 0): Promise<MemoryHistory[]> {
+    const response = await this.apiClient.get<Dict[]>(`/memories/${memoryId}/audit-trail`);
+    return response.data.slice(offset, offset + limit).map((event, index) => ({
+      memoryId: String(event.memoryId ?? memoryId), version: index + offset + 1,
+      content: event.newValue ?? "", status: "", changedBy: event.actor ?? "",
+      changeReason: event.actionDescription ?? event.eventType ?? "", changedAt: date(event.createdAt)!,
+      metadata: event.metadata ?? {},
+    }));
   }
 
-  /**
-   * Report a detected memory conflict.
-   *
-   * @param agentId - ID of the agent reporting the conflict
-   * @param memoryIds - IDs of the conflicting memories
-   * @param conflictType - Type of conflict
-   * @param description - Description of the conflict
-   * @param evidence - Optional evidence supporting the conflict report
-   * @returns The ConflictReport object
-   * @throws ValidationError if parameters are invalid
-   * @throws APIError if the API request fails
-   */
-  async reportConflict(
-    agentId: string,
-    memoryIds: string[],
-    conflictType: ConflictType,
-    description: string,
-    evidence?: Record<string, unknown>
-  ): Promise<ConflictReport> {
-    if (!agentId || !memoryIds || memoryIds.length === 0 || !conflictType) {
-      throw new Error(
-        "agentId, memoryIds (non-empty), and conflictType are required"
-      );
-    }
-
-    const data = {
-      agent_id: agentId,
-      memory_ids: memoryIds,
-      conflict_type: conflictType,
-      description,
-    };
-
-    if (evidence) {
-      Object.assign(data, { evidence });
-    }
-
-    const response = await this.apiClient.post<ConflictReport>(
-      "/conflicts/report",
-      data
-    );
-    return this.parseConflictReport(response.data);
-  }
-
-  /**
-   * Request repair of a conflicted or damaged memory.
-   *
-   * @param memoryId - ID of the memory to repair
-   * @param agentId - ID of the agent requesting the repair
-   * @param repairType - Type of repair
-   * @param description - Description of what needs repair
-   * @param options - Additional repair options
-   * @returns The RepairRequest object
-   * @throws ValidationError if parameters are invalid
-   * @throws APIError if the API request fails
-   */
-  async requestRepair(
-    memoryId: string,
-    agentId: string,
-    repairType: string,
-    description: string,
-    options?: {
-      proposedContent?: string;
-      priority?: string;
-    }
-  ): Promise<RepairRequest> {
-    const data = {
-      memory_id: memoryId,
-      agent_id: agentId,
-      repair_type: repairType,
-      description,
-      priority: options?.priority || "MEDIUM",
-    };
-
-    if (options?.proposedContent) {
-      Object.assign(data, { proposed_content: options.proposedContent });
-    }
-
-    const response = await this.apiClient.post<RepairRequest>(
-      "/repairs/request",
-      data
-    );
-    return this.parseRepairRequest(response.data);
-  }
-
-  /**
-   * Get the trust assessment for a memory.
-   *
-   * @param memoryId - ID of the memory
-   * @returns MemoryTrustAssessment with trust score and factors
-   * @throws NotFoundError if the memory is not found
-   * @throws APIError if the API request fails
-   */
-  async getTrustAssessment(memoryId: string): Promise<MemoryTrustAssessment> {
-    const response = await this.apiClient.get<MemoryTrustAssessment>(
-      `/memories/${memoryId}/trust-assessment`
-    );
-    return this.parseTrustAssessment(response.data);
-  }
-
-  // Private helper methods for parsing responses with snake_case to camelCase conversion
-
-  private parseMemory(data: unknown): Memory {
-    const obj = data as Record<string, unknown>;
+  private parseConflict(value: Dict): ConflictReport {
     return {
-      id: obj.id as string,
-      agentId: obj.agent_id as string,
-      content: obj.content as string,
-      tags: (obj.tags as string[]) || [],
-      provenance: {
-        sourceId: (obj.provenance as Record<string, unknown>)?.source_id as string,
-        sourceType: (obj.provenance as Record<string, unknown>)?.source_type as string,
-        sourceUrl: (obj.provenance as Record<string, unknown>)?.source_url as string | undefined,
-        capturedAt: new Date((obj.provenance as Record<string, unknown>)?.captured_at as string),
-        capturedBy: (obj.provenance as Record<string, unknown>)?.captured_by as string,
-        checksum: (obj.provenance as Record<string, unknown>)?.checksum as string,
-        metadata: (obj.provenance as Record<string, unknown>)?.metadata as Record<string, unknown> | undefined,
-      },
-      status: obj.status as MemoryStatus,
-      trustLevel: obj.trust_level as TrustLevel,
-      createdAt: new Date(obj.created_at as string),
-      updatedAt: new Date(obj.updated_at as string),
-      expiresAt: obj.expires_at ? new Date(obj.expires_at as string) : undefined,
-      embeddings: obj.embeddings as number[] | undefined,
-      relatedMemoryIds: (obj.related_memory_ids as string[]) || [],
-      metadata: (obj.metadata as Record<string, unknown>) || {},
+      id: String(value.id), agentId: value.agentId,
+      memoryIds: (value.memoryIds ?? [value.primaryMemoryId, value.conflictingMemoryId].filter((id) => id !== undefined)).map(String),
+      conflictType: value.conflictType, description: value.description ?? "", severity: value.severity ?? "MEDIUM",
+      status: value.status, similarityScore: value.similarityScore, evidence: value.evidence ?? {},
+      suggestedResolution: value.resolutionStrategy ?? value.suggestedResolution,
+      reportedAt: date(value.detectedAt ?? value.createdAt ?? value.reportedAt), resolvedAt: date(value.resolvedAt),
+      resolutionMethod: value.resolutionStrategy, metadata: {},
     };
   }
 
-  private parseSearchResponse(data: unknown): SearchResponse {
-    const obj = data as Record<string, unknown>;
-    return {
-      memories: (obj.memories as unknown[]).map((m) => this.parseMemory(m)),
-      totalCount: obj.total_count as number,
-      limit: obj.limit as number,
-      offset: obj.offset as number,
-      relevanceScores: (obj.relevance_scores as Record<string, number>) || {},
-    };
+  async listConflicts(options?: { workspaceId?: number; status?: string; page?: number; size?: number }): Promise<ConflictReport[]> {
+    const response = this.demo
+      ? await this.apiClient.get<unknown>("/conflicts", { page: (options?.page ?? 0) + 1, limit: options?.size ?? 20 })
+      : await this.apiClient.get<unknown>(`/conflicts/workspace/${this.requiredWorkspace(options?.workspaceId)}`,
+          { status: options?.status ?? "UNRESOLVED", page: options?.page ?? 0, size: options?.size ?? 20 });
+    return this.page(response.data).items.map((item) => this.parseConflict(item));
   }
 
-  private parseVerificationResult(data: unknown): VerificationResult {
-    const obj = data as Record<string, unknown>;
-    return {
-      memoryId: obj.memory_id as string,
-      verificationMethod: obj.verification_method as VerificationMethod,
-      isValid: obj.is_valid as boolean,
-      confidence: obj.confidence as number,
-      details: (obj.details as Record<string, unknown>) || {},
-      verifiedAt: new Date(obj.verified_at as string),
-    };
+  /** Spring detects conflicts automatically; this returns its matching record. */
+  async reportConflict(agentId: string, memoryIds: string[], conflictType: ConflictType,
+    description: string, evidence?: Record<string, unknown>): Promise<ConflictReport> {
+    if (!agentId || !memoryIds.length || !conflictType) throw new Error("agentId, memoryIds, and conflictType are required");
+    const response = await this.apiClient.get<Dict[]>(`/conflicts/memory/${memoryIds[0]}`);
+    const match = response.data.find((item) => item.conflictType === conflictType);
+    if (!match) throw new Error(`Conflict for memory ${memoryIds[0]} not found`);
+    return this.parseConflict(match);
   }
 
-  private parseMemoryHistory(data: unknown): MemoryHistory {
-    const obj = data as Record<string, unknown>;
-    return {
-      memoryId: obj.memory_id as string,
-      version: obj.version as number,
-      content: obj.content as string,
-      status: obj.status as MemoryStatus,
-      changedBy: obj.changed_by as string,
-      changeReason: obj.change_reason as string,
-      changedAt: new Date(obj.changed_at as string),
-      previousVersion: obj.previous_version as number | undefined,
-      metadata: (obj.metadata as Record<string, unknown>) || {},
-    };
+  async resolveConflict(conflictId: string, strategy: string, rationale?: string): Promise<ConflictResolution> {
+    const demoStrategies: Record<string, string> = { RETAIN_PRIMARY: "keep_primary", RETAIN_CONFLICTING: "keep_conflicting" };
+    const response = await this.apiClient.post<Dict>(`/conflicts/${conflictId}/resolve`, this.demo
+      ? { resolution: demoStrategies[strategy] ?? strategy.toLowerCase() }
+      : { conflictId, strategy, rationale });
+    const value = this.demo ? { conflictId: response.data.id, ...response.data, strategy } : response.data;
+    return { conflictId: String(value.conflictId), status: value.status, strategy: value.strategy,
+      retainedMemoryId: value.retainedMemoryId?.toString(), supersededMemoryId: value.supersededMemoryId?.toString(),
+      resolvedAt: date(value.resolvedAt), description: value.description };
   }
 
-  private parseConflictReport(data: unknown): ConflictReport {
-    const obj = data as Record<string, unknown>;
-    return {
-      id: obj.id as string,
-      agentId: obj.agent_id as string,
-      memoryIds: obj.memory_ids as string[],
-      conflictType: obj.conflict_type as ConflictType,
-      description: obj.description as string,
-      severity: obj.severity as string,
-      evidence: (obj.evidence as Record<string, unknown>) || {},
-      suggestedResolution: obj.suggested_resolution as string | undefined,
-      reportedAt: new Date(obj.reported_at as string),
-      resolvedAt: obj.resolved_at ? new Date(obj.resolved_at as string) : undefined,
-      resolutionMethod: obj.resolution_method as string | undefined,
-      metadata: (obj.metadata as Record<string, unknown>) || {},
-    };
+  private parseRepair(value: Dict): RepairRequest {
+    return { id: String(value.id), jobId: value.jobId, memoryId: String(value.memoryId),
+      workspaceId: value.workspaceId, agentId: value.initiatedBy, repairType: value.strategy ?? "",
+      description: value.reasoning ?? "", proposedContent: value.proposedCorrection,
+      evidenceReferences: [], priority: "MEDIUM", requestedAt: date(value.createdAt ?? value.startedAt),
+      completedAt: date(value.completedAt), status: value.status ?? "PENDING", strategy: value.strategy,
+      result: value.result };
   }
 
-  private parseRepairRequest(data: unknown): RepairRequest {
-    const obj = data as Record<string, unknown>;
-    return {
-      id: obj.id as string,
-      memoryId: obj.memory_id as string,
-      agentId: obj.agent_id as string,
-      repairType: obj.repair_type as string,
-      description: obj.description as string,
-      proposedContent: obj.proposed_content as string | undefined,
-      evidenceReferences: (obj.evidence_references as string[]) || [],
-      priority: obj.priority as string,
-      requestedAt: new Date(obj.requested_at as string),
-      completedAt: obj.completed_at ? new Date(obj.completed_at as string) : undefined,
-      status: obj.status as string,
-      result: (obj.result as Record<string, unknown>) || {},
-    };
+  async requestRepair(memoryId: string, agentId: string, repairType: string, description: string,
+    options?: { proposedContent?: string; priority?: string }): Promise<RepairRequest> {
+    const response = await this.apiClient.post<Dict>("/repairs", {
+      memoryId, reason: description, strategy: repairType, evidence: options?.proposedContent,
+      requiresApproval: options?.priority === "HIGH",
+    }, this.demo ? {} : { userId: agentId });
+    return this.parseRepair(response.data);
   }
 
-  private parseTrustAssessment(data: unknown): MemoryTrustAssessment {
-    const obj = data as Record<string, unknown>;
-    return {
-      memoryId: obj.memory_id as string,
-      trustScore: obj.trust_score as number,
-      trustLevel: obj.trust_level as TrustLevel,
-      factors: (obj.factors as Record<string, number>) || {},
-      verificationResults: (obj.verification_results as Array<Record<string, unknown>>) || [],
-      assessedAt: new Date(obj.assessed_at as string),
-      assessmentValidUntil: new Date(obj.assessment_valid_until as string),
-      assessmentNotes: obj.assessment_notes as string | undefined,
-    };
+  async getTrustAssessment(memoryId: string, workspaceId?: number): Promise<MemoryTrustAssessment> {
+    const memory = await this.getMemory(memoryId, workspaceId);
+    return { memoryId: memory.id, trustScore: memory.trustScore ?? 0,
+      trustLevel: memory.trustLevel ?? TrustLevel.UNKNOWN, factors: {}, verificationResults: [],
+      assessedAt: memory.updatedAt };
   }
 }
 

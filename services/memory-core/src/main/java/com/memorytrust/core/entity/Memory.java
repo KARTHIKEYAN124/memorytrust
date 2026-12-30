@@ -68,7 +68,7 @@ public class Memory {
     @Builder.Default
     private Float trustScore = 0.0f;
 
-    @Column(columnDefinition = "vector(1536)")
+    @Column(length = 20000)
     private String embedding;
 
     @Column(length = 2000)
@@ -88,8 +88,8 @@ public class Memory {
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "memory_metadata", joinColumns = @JoinColumn(name = "memory_id"))
-    @MapKeyColumn(name = "key")
-    @Column(name = "value")
+    @MapKeyColumn(name = "metadata_key")
+    @Column(name = "metadata_value", columnDefinition = "TEXT")
     @Builder.Default
     private Map<String, String> metadata = new HashMap<>();
 

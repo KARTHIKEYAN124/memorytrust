@@ -1,19 +1,23 @@
 'use client';
 
-import { useMemory } from '@/api/hooks';
+import { AlertTriangle, CheckCircle, ChevronLeft, FileText } from 'lucide-react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useDeleteMemory, useMemory, useStartRepair, useUpdateMemory } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { ChevronLeft, AlertTriangle, CheckCircle, FileText } from 'lucide-react';
 import { Memory } from '@/types';
 
 export default function MemoryDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id as string;
+  const update = useUpdateMemory(id),
+    remove = useDeleteMemory(),
+    repair = useStartRepair();
   const { data: memory, isLoading, error } = useMemory(id);
 
   if (isLoading) {
@@ -59,16 +63,17 @@ export default function MemoryDetailPage() {
   };
 
   const getStatusBadge = (status: Memory['status']) => {
-    const statusConfig: Record<Memory['status'], { variant: 'primary' | 'success' | 'warning' | 'danger' | 'slate' }> = {
-      active: { variant: 'success' },
-      contested: { variant: 'warning' },
-      quarantined: { variant: 'danger' },
-      superseded: { variant: 'slate' },
-      expired: { variant: 'slate' },
-      repair_pending: { variant: 'primary' },
-      deletion_pending: { variant: 'danger' },
-      deleted: { variant: 'slate' },
-    };
+    const statusConfig: Record<Memory['status'], { variant: 'primary' | 'success' | 'warning' | 'danger' | 'slate' }> =
+      {
+        active: { variant: 'success' },
+        contested: { variant: 'warning' },
+        quarantined: { variant: 'danger' },
+        superseded: { variant: 'slate' },
+        expired: { variant: 'slate' },
+        repair_pending: { variant: 'primary' },
+        deletion_pending: { variant: 'danger' },
+        deleted: { variant: 'slate' },
+      };
     return statusConfig[status] || { variant: 'slate' as const };
   };
 
@@ -82,7 +87,10 @@ export default function MemoryDetailPage() {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <Link href="/memories" className="inline-flex items-center gap-2 text-primary-600 hover:text-primary-700 mb-4">
+          <Link
+            href="/memories"
+            className="inline-flex items-center gap-2 text-primary-600 hover:text-primary-700 mb-4"
+          >
             <ChevronLeft size={20} />
             Back to Memories
           </Link>
@@ -95,12 +103,25 @@ export default function MemoryDetailPage() {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm">
-                Share
+              <Button
+                variant="secondary"
+                disabled={update.isPending}
+                onClick={() => update.mutate({ status: memory.status === 'quarantined' ? 'active' : 'quarantined' })}
+              >
+                {memory.status === 'quarantined' ? 'Restore' : 'Quarantine'}
               </Button>
-              <Button variant="primary" size="sm">
-                Actions
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (confirm('Permanently delete this memory?'))
+                    remove.mutate(id, { onSuccess: () => router.push('/memories') });
+                }}
+              >
+                Delete
               </Button>
+              {(update.isError || remove.isError || repair.isError) && (
+                <p role="alert">Action failed. Refresh and try again.</p>
+              )}
             </div>
           </div>
         </div>
@@ -287,7 +308,9 @@ export default function MemoryDetailPage() {
                     <div className="space-y-2">
                       {memory.provenance.chainOfCustody.map((entry, idx) => (
                         <div key={idx} className="text-xs text-slate-600 pl-3 border-l-2 border-primary-300">
-                          <p className="font-medium">{entry.actor} - {entry.action}</p>
+                          <p className="font-medium">
+                            {entry.actor} - {entry.action}
+                          </p>
                           <p className="text-slate-500">{new Date(entry.timestamp).toLocaleString()}</p>
                           {entry.details && <p className="text-slate-500 italic">{entry.details}</p>}
                         </div>
@@ -338,13 +361,48 @@ export default function MemoryDetailPage() {
             {/* Actions */}
             <Card>
               <CardBody className="space-y-2">
-                <Button variant="primary" fullWidth>
+                {memory.status === 'active' && (
+                  <Button
+                    variant="outline"
+                    fullWidth
+                    disabled={update.isPending}
+                    onClick={() =>
+                      update.mutate({
+                        provenance: {
+                          ...memory.provenance,
+                          verificationStatus: memory.trustScore === 1 ? 'unverified' : 'verified',
+                        },
+                      })
+                    }
+                  >
+                    {memory.trustScore === 1 ? 'Undo verification' : 'Mark verified'}
+                  </Button>
+                )}
+                <p className="text-sm text-slate-600">Trust reflects your review. Editing resets verification.</p>
+                <Button
+                  variant="primary"
+                  fullWidth
+                  onClick={() => {
+                    const content = prompt('Edit memory', memory.content)?.trim();
+                    if (content && content !== memory.content) update.mutate({ content });
+                  }}
+                >
                   Edit Memory
                 </Button>
-                <Button variant="secondary" fullWidth>
+                <Button variant="secondary" fullWidth onClick={() => router.push('/memory-graph')}>
                   View Graph
                 </Button>
-                <Button variant="outline" fullWidth>
+                <Button
+                  variant="outline"
+                  fullWidth
+                  disabled={repair.isPending}
+                  onClick={() =>
+                    repair.mutate(
+                      { memoryId: id, strategy: 'validation' },
+                      { onSuccess: () => router.push('/repair-center') }
+                    )
+                  }
+                >
                   Start Repair
                 </Button>
               </CardBody>

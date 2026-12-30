@@ -197,7 +197,10 @@ public class AdvancedSecurityService {
 
         GraduatedResponseAction action;
 
-        if (threatScore < 0.3f) {
+        if (status.getResponseType() == AdaptiveRateLimiter.ResponseType.BLOCK) {
+            action = new GraduatedResponseAction("BLOCK", "User access blocked by the rate limiter", userId);
+            log.error("User {} blocked by the rate limiter", userId);
+        } else if (threatScore < 0.3f) {
             action = new GraduatedResponseAction("WARN", "User warned of suspicious activity", userId);
             log.warn("Warning issued to user: {}", userId);
         } else if (threatScore < 0.7f) {
@@ -224,7 +227,7 @@ public class AdvancedSecurityService {
 
         // Check for repeated failures
         long failureCount = auditLogs.stream()
-            .filter(log -> log.getStatus().equals("FAILURE"))
+            .filter(log -> "FAILURE".equals(log.getStatus()))
             .count();
         if (failureCount > auditLogs.size() * 0.3) {
             detectedThreats.add("REPEATED_FAILURES");
@@ -237,15 +240,22 @@ public class AdvancedSecurityService {
                 return hour >= 22 || hour < 6;
             })
             .count();
-        if (offHourCount > auditLogs.size() * 0.5) {
+        if (offHourCount >= auditLogs.size() * 0.5) {
             detectedThreats.add("OFF_HOURS_ACCESS");
         }
 
-        // Check for high modification rate
-        long modifyCount = auditLogs.stream()
-            .filter(log -> log.getAction().equals("UPDATE") || log.getAction().equals("DELETE"))
+        // Check for destructive-operation spikes and high modification rate
+        long deleteCount = auditLogs.stream()
+            .filter(log -> "DELETE".equals(log.getAction()))
             .count();
-        if (modifyCount > auditLogs.size() * 0.7) {
+        if (deleteCount > auditLogs.size() * 0.3) {
+            detectedThreats.add("DELETE_OPERATION_SPIKE");
+        }
+
+        long modifyCount = auditLogs.stream()
+            .filter(log -> "UPDATE".equals(log.getAction()) || "DELETE".equals(log.getAction()))
+            .count();
+        if (modifyCount >= auditLogs.size() * 0.7f) {
             detectedThreats.add("HIGH_MODIFICATION_RATE");
         }
 
@@ -262,9 +272,12 @@ public class AdvancedSecurityService {
     }
 
     private float calculateOverallThreatScore(int threatCount, long failureCount, int totalActions) {
-        float baseScore = Math.min(1.0f, threatCount * 0.2f);
+        // Each independent behavioral indicator adds material risk. Multiple
+        // corroborating indicators should cross the alert threshold even when
+        // no failures accompany them.
+        float baseScore = Math.min(1.0f, threatCount * 0.25f);
         float failureScore = Math.min(1.0f, (float) failureCount / (totalActions + 1));
-        return Math.min(1.0f, (baseScore + failureScore) / 2.0f);
+        return Math.min(1.0f, baseScore + failureScore);
     }
 
     private float getThreatScore(String userId) {
@@ -302,7 +315,7 @@ public class AdvancedSecurityService {
                 log.getCreatedAt(),
                 log.getMemoryId(),
                 log.getAction(),
-                log.getStatus().equals("SUCCESS")
+                "SUCCESS".equals(log.getStatus())
             ))
             .collect(Collectors.toList());
     }

@@ -47,8 +47,5 @@ setup(
         ],
     },
     entry_points={},
-    package_data={
-        "memorytrust": ["py.typed"],
-    },
     include_package_data=True,
 )

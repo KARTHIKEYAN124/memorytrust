@@ -152,8 +152,14 @@ class ConflictDetectionServiceTest {
     void testAnalyzeMemoryConflicts() {
         List<MemoryConflict> conflicts = new ArrayList<>();
         MemoryConflict c1 = new MemoryConflict();
+        c1.setPrimaryMemory(memory1);
+        c1.setConflictingMemory(memory2);
+        c1.setConflictType(MemoryConflict.ConflictType.SEMANTIC_SIMILARITY);
         c1.setSimilarityScore(0.85f);
         MemoryConflict c2 = new MemoryConflict();
+        c2.setPrimaryMemory(memory1);
+        c2.setConflictingMemory(memory2);
+        c2.setConflictType(MemoryConflict.ConflictType.SEMANTIC_SIMILARITY);
         c2.setSimilarityScore(0.75f);
         conflicts.add(c1);
         conflicts.add(c2);

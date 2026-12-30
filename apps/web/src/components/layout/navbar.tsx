@@ -1,15 +1,16 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
-import { Menu, X, LogOut, Settings, Bell } from 'lucide-react';
+import { Bell, LogOut, Menu, Settings, X } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/lib/auth-context';
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -48,9 +49,7 @@ export function Navbar() {
                 href={link.href}
                 className={clsx(
                   'px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                  pathname === link.href
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-slate-600 hover:bg-slate-100'
+                  pathname === link.href ? 'bg-primary-50 text-primary-700' : 'text-slate-600 hover:bg-slate-100'
                 )}
               >
                 <span className="mr-1">{link.icon}</span>
@@ -61,7 +60,11 @@ export function Navbar() {
 
           {/* Right side */}
           <div className="flex items-center gap-4">
-            <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+            <button
+              aria-label="Security incidents"
+              onClick={() => router.push('/security')}
+              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+            >
               <Bell size={20} className="text-slate-600" />
             </button>
 
@@ -83,7 +86,7 @@ export function Navbar() {
                   <Settings size={18} />
                 </Button>
               </Link>
-              <Button variant="ghost" size="sm" onClick={logout}>
+              <Button variant="ghost" size="sm" aria-label="Log out" onClick={logout}>
                 <LogOut size={18} />
               </Button>
             </div>
@@ -108,9 +111,7 @@ export function Navbar() {
                 onClick={() => setMobileMenuOpen(false)}
                 className={clsx(
                   'block px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                  pathname === link.href
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-slate-600 hover:bg-slate-100'
+                  pathname === link.href ? 'bg-primary-50 text-primary-700' : 'text-slate-600 hover:bg-slate-100'
                 )}
               >
                 <span className="mr-2">{link.icon}</span>

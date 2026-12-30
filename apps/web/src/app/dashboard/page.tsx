@@ -1,28 +1,28 @@
 'use client';
 
-import { useDashboardMetrics } from '@/api/hooks';
-import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Zap } from 'lucide-react';
+import { AlertTriangle, CheckCircle, TrendingDown, TrendingUp, Zap } from 'lucide-react';
 import {
-  LineChart,
-  Line,
-  BarChart,
   Bar,
-  PieChart,
-  Pie,
+  BarChart,
+  CartesianGrid,
   Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
 } from 'recharts';
+import Link from 'next/link';
+import { useDashboardMetrics } from '@/api/hooks';
+import { Navbar } from '@/components/layout/navbar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
 
 export default function DashboardPage() {
   const { data: metrics, isLoading, error } = useDashboardMetrics();
@@ -69,7 +69,12 @@ export default function DashboardPage() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Dashboard</h1>
-          <p className="text-slate-600">System overview and memory health metrics</p>
+          <p className="text-slate-600">Review your saved memories and their verification status.</p>
+          {!metrics?.totalMemories && (
+            <Link className="inline-block mt-4 bg-primary-600 text-white rounded-lg px-5 py-3" href="/memories">
+              Add your first memory
+            </Link>
+          )}
         </div>
 
         {/* Key Metrics */}
@@ -98,7 +103,7 @@ export default function DashboardPage() {
             highlight={metrics?.conflictingMemories ? 'danger' : 'success'}
           />
           <MetricCard
-            title="System Health"
+            title="Active share"
             value={`${metrics?.systemHealth || 0}%`}
             icon="🏥"
             trend={metrics?.systemHealth}
@@ -113,7 +118,7 @@ export default function DashboardPage() {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Memory Trend</CardTitle>
-              <CardDescription>Last 30 days of memory activity</CardDescription>
+              <CardDescription>Memory activity over the last seven days</CardDescription>
             </CardHeader>
             <CardBody>
               <ResponsiveContainer width="100%" height={300}>
@@ -332,9 +337,7 @@ function MetricCard({
                 ) : (
                   <TrendingDown size={16} className="text-danger-600" />
                 )}
-                <span
-                  className={`text-sm font-medium ${isPositive ? 'text-success-600' : 'text-danger-600'}`}
-                >
+                <span className={`text-sm font-medium ${isPositive ? 'text-success-600' : 'text-danger-600'}`}>
                   {Math.abs(trendPercent).toFixed(1)}%
                 </span>
               </div>

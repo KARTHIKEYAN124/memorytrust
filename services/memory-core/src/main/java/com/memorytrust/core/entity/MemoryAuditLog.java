@@ -72,8 +72,8 @@ public class MemoryAuditLog {
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "audit_log_metadata", joinColumns = @JoinColumn(name = "log_id"))
-    @MapKeyColumn(name = "key")
-    @Column(name = "value")
+    @MapKeyColumn(name = "metadata_key")
+    @Column(name = "metadata_value", columnDefinition = "TEXT")
     private Map<String, String> metadata = new HashMap<>();
 
     @Column(nullable = false)

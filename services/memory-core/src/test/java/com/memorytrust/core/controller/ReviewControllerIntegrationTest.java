@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -19,9 +20,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(com.memorytrust.core.TestConfiguration.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@WithMockUser(roles = {"REVIEWER", "ADMIN"})
 class ReviewControllerIntegrationTest {
 
     @Autowired
@@ -32,6 +35,9 @@ class ReviewControllerIntegrationTest {
 
     @Autowired
     private ReviewRequestRepository reviewRequestRepository;
+
+    @Autowired
+    private OrganizationRepository organizationRepository;
 
     @Autowired
     private WorkspaceRepository workspaceRepository;
@@ -45,15 +51,21 @@ class ReviewControllerIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        // Create test workspace
+        Organization organization = new Organization();
+        organization.setName("Review Organization");
+        organization.setSlug("review-org");
+        organization = organizationRepository.save(organization);
         testWorkspace = new Workspace();
         testWorkspace.setName("Test Workspace");
+        testWorkspace.setSlug("review-workspace");
+        testWorkspace.setOrganization(organization);
         testWorkspace = workspaceRepository.save(testWorkspace);
 
-        // Create test reviewer
         testReviewer = new User();
         testReviewer.setUsername("reviewer1");
         testReviewer.setEmail("reviewer1@test.com");
+        testReviewer.setPasswordHash("not-used-for-these-tests");
+        testReviewer.getWorkspaces().add(testWorkspace);
         testReviewer = userRepository.save(testReviewer);
 
         // Create test review request

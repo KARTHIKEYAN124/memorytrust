@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import {
   Agent,
@@ -21,6 +20,7 @@ import {
   User,
   UserSettings,
 } from '@/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from './client';
 
 // Auth Hooks
@@ -28,7 +28,7 @@ export const useLogin = () => {
   return useMutation({
     mutationFn: async (credentials: LoginRequest) => {
       const { data } = await apiClient.post<ApiResponse<AuthResponse>>('/api/v1/auth/login', credentials);
-      if (!data.data?.token) throw new Error('Missing authentication token');
+      if (!data.data?.user) throw new Error('Missing authentication token');
       return data.data;
     },
   });
@@ -38,7 +38,7 @@ export const useRegister = () => {
   return useMutation({
     mutationFn: async (data: RegisterRequest) => {
       const { data: response } = await apiClient.post<ApiResponse<AuthResponse>>('/api/v1/auth/register', data);
-      if (!response.data?.token) throw new Error('Missing authentication token');
+      if (!response.data?.user) throw new Error('Missing authentication token');
       return response.data;
     },
   });
@@ -47,11 +47,12 @@ export const useRegister = () => {
 export const useCurrentUser = () => {
   return useQuery({
     queryKey: ['user', 'current'],
+    retry: false,
     queryFn: async () => {
       const { data } = await apiClient.get<ApiResponse<User>>('/api/v1/auth/me');
       return data.data;
     },
-    enabled: typeof window !== 'undefined',
+    enabled: typeof window !== 'undefined' && process.env.NEXT_PUBLIC_DEMO_ONLY !== 'true',
   });
 };
 
@@ -95,12 +96,15 @@ export const useSearchMemories = (query: string, options?: Omit<MemorySearchPara
   return useQuery({
     queryKey: ['memories', 'search', query, options],
     queryFn: async () => {
-      const { data } = await apiClient.get<ApiResponse<PaginatedResponse<MemorySearchResult>>>('/api/v1/memories/search', {
-        params: { query, ...options },
-      });
+      const { data } = await apiClient.get<ApiResponse<PaginatedResponse<MemorySearchResult>>>(
+        '/api/v1/memories/search',
+        {
+          params: { query, ...options },
+        }
+      );
       return data.data;
     },
-    enabled: !!query && query.length > 2,
+    enabled: !!query && query.length > 0,
   });
 };
 
@@ -112,8 +116,7 @@ export const useCreateMemory = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['memories'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+      queryClient.invalidateQueries();
     },
   });
 };
@@ -126,9 +129,7 @@ export const useUpdateMemory = (id: string) => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['memory', id] });
-      queryClient.invalidateQueries({ queryKey: ['memories'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+      queryClient.invalidateQueries();
     },
   });
 };
@@ -140,8 +141,7 @@ export const useDeleteMemory = () => {
       await apiClient.delete(`/api/v1/memories/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['memories'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+      queryClient.invalidateQueries();
     },
   });
 };
@@ -181,8 +181,7 @@ export const useResolveConflict = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['conflicts'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+      queryClient.invalidateQueries();
     },
   });
 };
@@ -211,8 +210,7 @@ export const useQuarantineDecision = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['memories', 'quarantined'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+      queryClient.invalidateQueries();
     },
   });
 };
@@ -250,8 +248,7 @@ export const useStartRepair = () => {
       return response.data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['repairs'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard', 'metrics'] });
+      queryClient.invalidateQueries();
     },
   });
 };
@@ -335,13 +332,21 @@ export const useUpdateAgent = (id: string) => {
 };
 
 // Security Hooks
-export const useSecurityIncidents = (params?: { page?: number; limit?: number; severity?: string; resolved?: boolean }) => {
+export const useSecurityIncidents = (params?: {
+  page?: number;
+  limit?: number;
+  severity?: string;
+  resolved?: boolean;
+}) => {
   return useQuery({
     queryKey: ['security', 'incidents', params],
     queryFn: async () => {
-      const { data } = await apiClient.get<ApiResponse<PaginatedResponse<SecurityIncident>>>('/api/v1/security/incidents', {
-        params,
-      });
+      const { data } = await apiClient.get<ApiResponse<PaginatedResponse<SecurityIncident>>>(
+        '/api/v1/security/incidents',
+        {
+          params,
+        }
+      );
       return data.data;
     },
   });

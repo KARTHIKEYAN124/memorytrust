@@ -1,13 +1,13 @@
 'use client';
 
+import { AlertTriangle, CheckCircle, Wrench, XCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
-import { useQuarantinedMemories, useQuarantineDecision } from '@/api/hooks';
+import { useQuarantineDecision, useQuarantinedMemories } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { AlertTriangle, CheckCircle, XCircle, Wrench } from 'lucide-react';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function QuarantinePage() {
   const [page, setPage] = useState(1);
@@ -62,7 +62,8 @@ export default function QuarantinePage() {
                           <span className="font-medium">Source:</span> {memory.source}
                         </p>
                         <p>
-                          <span className="font-medium">Quarantined:</span> {new Date(memory.updatedAt).toLocaleString()}
+                          <span className="font-medium">Quarantined:</span>{' '}
+                          {new Date(memory.updatedAt).toLocaleString()}
                         </p>
                       </div>
                     </div>

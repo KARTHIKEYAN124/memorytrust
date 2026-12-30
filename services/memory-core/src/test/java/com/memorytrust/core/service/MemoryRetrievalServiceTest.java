@@ -3,6 +3,8 @@ package com.memorytrust.core.service;
 import com.memorytrust.core.dto.MemoryDTO;
 import com.memorytrust.core.entity.Memory;
 import com.memorytrust.core.entity.ProvenanceEvent;
+import com.memorytrust.core.entity.Workspace;
+import org.springframework.kafka.core.KafkaTemplate;
 import com.memorytrust.core.repository.MemoryRepository;
 import com.memorytrust.core.repository.ProvenanceEventRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +37,9 @@ class MemoryRetrievalServiceTest {
     @Mock
     private ProvenanceEventRepository provenanceEventRepository;
 
+    @Mock
+    private KafkaTemplate<String, Object> kafkaTemplate;
+
     @InjectMocks
     private MemoryRetrievalService memoryRetrievalService;
 
@@ -42,7 +47,10 @@ class MemoryRetrievalServiceTest {
 
     @BeforeEach
     void setUp() {
+        Workspace workspace = new Workspace();
+        workspace.setId(1L);
         testMemory = new Memory();
+        testMemory.setWorkspace(workspace);
         testMemory.setId(1L);
         testMemory.setExternalId("mem-001");
         testMemory.setContent("Test memory content");
@@ -167,8 +175,7 @@ class MemoryRetrievalServiceTest {
         List<Memory> memories = new ArrayList<>();
         memories.add(testMemory);
 
-        when(memoryRepository.findByWorkspaceAndAgentWithStatuses(
-            eq(1L), anyString(), any()))
+        when(memoryRepository.findActiveMemoriesByWorkspace(eq(1L), any(), any()))
             .thenReturn(memories);
 
         List<MemoryDTO> result = memoryRetrievalService.getActiveMemories(1L);
@@ -182,6 +189,10 @@ class MemoryRetrievalServiceTest {
         Memory expiredMemory = new Memory();
         expiredMemory.setId(2L);
         expiredMemory.setExternalId("mem-002");
+        expiredMemory.setWorkspace(testMemory.getWorkspace());
+        expiredMemory.setStatus(Memory.MemoryStatus.EXPIRED);
+        expiredMemory.setCategory(Memory.MemoryCategory.GENERAL);
+        expiredMemory.setTrustLevel(Memory.MemoryTrustLevel.UNVERIFIED);
         expiredMemory.setExpiresAt(LocalDateTime.now().minusHours(1));
         memories.add(expiredMemory);
 

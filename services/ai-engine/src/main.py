@@ -66,6 +66,7 @@ def create_app() -> FastAPI:
     """Create and configure FastAPI application."""
     # Configure logging
     configure_logging()
+    init_services()
 
     # Create app
     app = FastAPI(

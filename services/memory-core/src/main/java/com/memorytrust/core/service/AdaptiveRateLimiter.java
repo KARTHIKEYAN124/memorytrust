@@ -70,6 +70,10 @@ public class AdaptiveRateLimiter {
         try {
             float threatScore = getThreatScore(identifier);
             ResponseType responseType = determineResponseType(threatScore);
+            if (responseType == ResponseType.BLOCK) {
+                return new RateLimitStatus(false, 0, System.currentTimeMillis() + 60000,
+                    "Request blocked due to critical threat score", ResponseType.BLOCK);
+            }
 
             String bucketData = redisTemplate.opsForValue().get(key);
             TokenBucket bucket = bucketData != null ? deserializeBucket(bucketData) : createBucket(requestsPerMinute);

@@ -4,8 +4,7 @@ import json
 import logging
 from typing import Any, Optional
 
-import aioredis
-import redis
+from redis import asyncio as aioredis
 
 from src.config import settings
 from src.logger import get_logger

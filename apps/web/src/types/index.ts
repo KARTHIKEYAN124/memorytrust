@@ -33,7 +33,15 @@ export interface Memory {
   content: string;
   source: string;
   sourceType: 'user' | 'agent' | 'system' | 'external';
-  status: 'active' | 'contested' | 'quarantined' | 'superseded' | 'expired' | 'repair_pending' | 'deletion_pending' | 'deleted';
+  status:
+    | 'active'
+    | 'contested'
+    | 'quarantined'
+    | 'superseded'
+    | 'expired'
+    | 'repair_pending'
+    | 'deletion_pending'
+    | 'deleted';
   trustScore: number;
   confidenceScore: number;
   createdAt: string;

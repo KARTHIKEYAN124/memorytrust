@@ -12,7 +12,6 @@ import java.util.*;
 @Table(name = "users", indexes = {
     @Index(name = "idx_user_email", columnList = "email"),
     @Index(name = "idx_user_username", columnList = "username"),
-    @Index(name = "idx_user_organization", columnList = "organization_id"),
     @Index(name = "idx_user_created_at", columnList = "created_at")
 })
 @NoArgsConstructor

@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +42,7 @@ public class PrivacyService {
 
     public DeletionRequest requestDataExport(String userId, Long workspaceId, String reason) {
         log.info("Processing data export request for user: {} in workspace: {}", userId, workspaceId);
+        generateDataExport(userId, workspaceId);
 
         Workspace workspace = workspaceRepository.findById(workspaceId)
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
@@ -59,7 +61,7 @@ public class PrivacyService {
         return deletionRequest;
     }
 
-    public DeletionRequest requestMemoryDeletion(Long memoryId, Long workspaceId,
+    public DeletionRequest requestMemoryDeletion(Long memoryId, Long workspaceId, String userId,
                                                  String reason, DeletionRequest.DeletionType deletionType) {
         log.info("Processing memory deletion request for memory: {} in workspace: {}", memoryId, workspaceId);
 
@@ -70,6 +72,7 @@ public class PrivacyService {
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
 
         DeletionRequest deletionRequest = new DeletionRequest();
+        deletionRequest.setUserId(userId);
         deletionRequest.setMemoryId(memoryId);
         deletionRequest.setWorkspace(workspace);
         deletionRequest.setDeletionType(deletionType);
@@ -89,6 +92,15 @@ public class PrivacyService {
 
         publishPrivacyEvent("privacy.deletion_requested", deletionRequest);
         return deletionRequest;
+    }
+
+    @Scheduled(fixedDelay = 300000)
+    public void processDueRetentionPolicies() {
+        retentionPolicyRepository.findAll().stream()
+            .filter(policy -> Boolean.TRUE.equals(policy.getActive())
+                && Boolean.TRUE.equals(policy.getAutoDelete())
+                && (policy.getNextExecutionAt() == null || !policy.getNextExecutionAt().isAfter(LocalDateTime.now())))
+            .forEach(policy -> processRetentionPolicy(policy.getId()));
     }
 
     public DeletionRequest requestPermanentDeletion(String userId, Long workspaceId, String reason) {
@@ -407,7 +419,7 @@ public class PrivacyService {
         }
     }
 
-    private byte[] generateDataExport(String userId, Long workspaceId) throws IOException {
+    private byte[] generateDataExport(String userId, Long workspaceId) {
         log.debug("Generating data export for user: {} in workspace: {}", userId, workspaceId);
 
         ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
@@ -427,8 +439,8 @@ public class PrivacyService {
             zipOutputStream.close();
             return byteArrayOutputStream.toByteArray();
 
-        } finally {
-            byteArrayOutputStream.close();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not generate data export", exception);
         }
     }
 

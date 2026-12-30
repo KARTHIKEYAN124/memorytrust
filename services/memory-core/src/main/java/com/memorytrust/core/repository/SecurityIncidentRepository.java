@@ -57,7 +57,7 @@ public interface SecurityIncidentRepository extends JpaRepository<SecurityIncide
 
     List<SecurityIncident> findByWorkspaceId(Long workspaceId);
 
-    @Query("SELECT si FROM SecurityIncident si WHERE si.workspace.id = :workspaceId AND si.incidentType = :type")
+    @Query("SELECT si FROM SecurityIncident si WHERE si.workspace.id = :workspaceId AND si.type = :type")
     List<SecurityIncident> findByWorkspaceIdAndType(
         @Param("workspaceId") Long workspaceId,
         @Param("type") SecurityIncident.IncidentType type

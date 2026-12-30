@@ -1,13 +1,13 @@
 'use client';
 
+import { AlertTriangle, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
 import { useConflicts, useResolveConflict } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { MemoryConflict } from '@/types';
 
 export default function ConflictsPage() {
@@ -20,6 +20,7 @@ export default function ConflictsPage() {
   });
 
   const resolve = useResolveConflict();
+  const totalPages = Math.max(1, Math.ceil((conflicts?.total ?? 0) / 20));
 
   const getSeverityColor = (severity: MemoryConflict['severity']) => {
     const colors: Record<MemoryConflict['severity'], 'primary' | 'success' | 'warning' | 'danger'> = {
@@ -44,6 +45,7 @@ export default function ConflictsPage() {
       <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {resolve.isError && <p role="alert">Could not resolve the conflict. Refresh and retry.</p>}
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Memory Conflicts</h1>
@@ -92,11 +94,7 @@ export default function ConflictsPage() {
                         </Badge>
                         <Badge
                           variant={
-                            conflict.status === 'open'
-                              ? 'danger'
-                              : conflict.status === 'resolved'
-                                ? 'success'
-                                : 'slate'
+                            conflict.status === 'open' ? 'danger' : conflict.status === 'resolved' ? 'success' : 'slate'
                           }
                           size="sm"
                         >
@@ -120,21 +118,38 @@ export default function ConflictsPage() {
                           View Memory
                         </Button>
                       </Link>
-                      <Button variant="primary" size="sm">
-                        <ChevronRight size={16} />
-                      </Button>
+                      <Link className="text-primary-700" href={'/memories/' + conflict.conflictingMemoryId}>
+                        Compare
+                      </Link>
+                      {conflict.status === 'open' && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" onClick={() => handleResolve(conflict.id, 'keep_primary')}>
+                            Keep original
+                          </Button>
+                          <Button size="sm" onClick={() => handleResolve(conflict.id, 'keep_conflicting')}>
+                            Keep new
+                          </Button>
+                          <Button size="sm" onClick={() => handleResolve(conflict.id, 'merge')}>
+                            Merge
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </CardBody>
               </Card>
             ))}
           </div>
-        ) : !isLoading ? (
+        ) : !isLoading && conflicts && conflicts.data.length === 0 ? (
           <Card variant="outlined">
             <CardBody className="text-center py-12">
               <AlertTriangle className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-slate-900 mb-2">No conflicts</h3>
-              <p className="text-slate-600">Great! All memories are consistent</p>
+              <h3 className="text-lg font-semibold text-slate-900 mb-2">
+                {filterStatus ? 'No conflicts match this filter' : 'No conflicts'}
+              </h3>
+              <p className="text-slate-600">
+                {filterStatus ? 'Choose another status or clear the filter.' : 'Great! All memories are consistent'}
+              </p>
             </CardBody>
           </Card>
         ) : (
@@ -142,6 +157,19 @@ export default function ConflictsPage() {
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="h-24 bg-slate-200 rounded-lg animate-pulse" />
             ))}
+          </div>
+        )}
+        {!isLoading && conflicts && (
+          <div className="flex items-center justify-between mt-6">
+            <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
+              Previous
+            </Button>
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <Button variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
           </div>
         )}
       </main>

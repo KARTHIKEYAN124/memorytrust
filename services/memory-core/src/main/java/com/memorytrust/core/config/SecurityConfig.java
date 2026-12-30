@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,6 +21,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -53,17 +55,14 @@ public class SecurityConfig {
 
             // Phase 20: Authorization with strict enforcement
             .authorizeHttpRequests(authz -> authz
-                .requestMatchers("/api/v1/auth/**").permitAll()
-                .requestMatchers("/api/v1/health/**").permitAll()
-                .requestMatchers("/api/actuator/health").permitAll()
+                .requestMatchers("/v1/auth/register", "/v1/auth/login", "/v1/auth/refresh-token").permitAll()
+                .requestMatchers("/api/v1/health/**", "/v1/health/**").permitAll()
+                .requestMatchers("/api/actuator/health", "/actuator/health").permitAll()
                 .requestMatchers("/api/actuator/prometheus").permitAll()
                 .requestMatchers("/api/v1/security/scan/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/audit/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/intrusion/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
-
-            // Phase 20: HTTP Basic for backward compatibility with feature flag
-            .httpBasic(basic -> {})
 
             // Phase 20: Exception handling
             .exceptionHandling(ex -> ex

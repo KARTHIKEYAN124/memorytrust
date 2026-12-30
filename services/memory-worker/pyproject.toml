@@ -21,7 +21,7 @@ dependencies = [
     "pydantic-settings>=2.1.0",
 
     # Database
-    "sqlalchemy>=2.0.0",
+    "sqlalchemy[asyncio]>=2.0.0",
     "psycopg2-binary>=2.9.9",
     "alembic>=1.13.0",
 
@@ -30,12 +30,12 @@ dependencies = [
 
     # Cache
     "redis>=5.0.0",
-    "aioredis>=2.0.1",
+    "asyncpg>=0.29.0",
 
     # NLP & Embeddings
     "sentence-transformers>=2.2.2",
     "torch>=2.1.0",
-    "transformers>=4.35.0",
+    "transformers>=4.35.0,<5",
     "numpy>=1.24.0",
 
     # LLM
@@ -65,6 +65,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "aiosqlite>=0.20.0",
     "pytest>=7.4.0",
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
@@ -78,6 +79,7 @@ dev = [
 ]
 
 test = [
+    "aiosqlite>=0.20.0",
     "pytest>=7.4.0",
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
@@ -122,6 +124,7 @@ disallow_untyped_defs = false
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "--cov=src --cov-report=term-missing --cov-report=html"
 
 [tool.coverage.run]
@@ -129,6 +132,7 @@ source = ["src"]
 omit = ["*/tests/*"]
 
 [tool.poetry]
+packages = [{ include = "src" }]
 name = "memorytrust-memory-worker"
 version = "0.1.0"
 description = "MemoryTrust Background Job Worker"

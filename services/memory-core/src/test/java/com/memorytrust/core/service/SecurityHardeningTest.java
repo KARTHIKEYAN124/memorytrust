@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
  * 20+ test cases covering encryption, audit, detection, and compliance
  */
 @SpringBootTest
+@org.springframework.context.annotation.Import(com.memorytrust.core.TestConfiguration.class)
 @ActiveProfiles("test")
 @DisplayName("Security Hardening Test Suite")
 public class SecurityHardeningTest {

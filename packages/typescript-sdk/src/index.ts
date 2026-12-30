@@ -3,6 +3,7 @@
  * @packageDocumentation
  */
 
-export { MemoryTrust } from "./client";
-export { APIClient, type APIClientConfig, type APIResponse } from "./api";
-export * from "./types";
+export { MemoryTrust } from "./client.js";
+export type { MemoryTrustConfig } from "./client.js";
+export { APIClient, APIError, type APIClientConfig, type APIResponse } from "./api.js";
+export * from "./types.js";

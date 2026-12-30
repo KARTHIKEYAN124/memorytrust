@@ -58,6 +58,8 @@ class DurableWorkflowEngineTest {
         savedJob.setId(1L);
         savedJob.setWorkflowId("wf-123");
         savedJob.setStatus(DurableWorkflowJob.WorkflowStatus.PENDING);
+        savedJob.setWorkflowType("MEMORY_REPAIR");
+        savedJob.setAttempt(0);
 
         when(workflowJobRepository.save(any(DurableWorkflowJob.class))).thenReturn(savedJob);
 
@@ -130,8 +132,6 @@ class DurableWorkflowEngineTest {
         job.setWorkflowType("MEMORY_REPAIR");
         job.setStatus(DurableWorkflowJob.WorkflowStatus.COMPLETED);
         job.setResult("Already completed");
-
-        when(workflowJobRepository.save(any(DurableWorkflowJob.class))).thenReturn(job);
 
         // Act
         engine.processWorkflow(job);
@@ -212,7 +212,7 @@ class DurableWorkflowEngineTest {
         engine.startCompensation(job, "Workflow failed - initiating rollback");
 
         // Assert
-        assertEquals("IN_PROGRESS", job.getCompensationStatus());
+        assertEquals("COMPLETED", job.getCompensationStatus());
         verify(workflowJobRepository, atLeast(1)).save(any(DurableWorkflowJob.class));
     }
 

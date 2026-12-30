@@ -99,7 +99,7 @@ public class CacheStrategyService {
             if (!l1Entry.isExpired()) {
                 l1Hits.incrementAndGet();
                 recordCacheHit("l1", key);
-                return Optional.of(l1Entry.getValue());
+                return Optional.ofNullable(l1Entry.getValue());
             } else {
                 l1Cache.remove(key);
                 l1Misses.incrementAndGet();
@@ -172,7 +172,8 @@ public class CacheStrategyService {
         log.debug("Invalidating cache entries matching pattern: {}", pattern);
 
         // Invalidate from L1 cache
-        l1Cache.keySet().removeIf(key -> key.matches(pattern));
+        String regex = pattern.startsWith("^") ? pattern : "^" + pattern.replace("*", ".*");
+        l1Cache.keySet().removeIf(key -> key.matches(regex));
 
         // Invalidate from L2 cache (Redis)
         try {

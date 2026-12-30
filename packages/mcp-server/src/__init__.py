@@ -8,7 +8,7 @@ __version__ = "0.1.0"
 __author__ = "MemoryTrust Team"
 __email__ = "team@memorytrust.dev"
 
-from src.server import MCPServerConfig, MemoryTrustMCPServer
+from .server import MCPServerConfig, MemoryTrustMCPServer
 
 __all__ = [
     "MCPServerConfig",

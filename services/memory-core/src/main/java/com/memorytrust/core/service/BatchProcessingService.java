@@ -48,7 +48,7 @@ public class BatchProcessingService {
                 public Thread newThread(Runnable r) {
                     Thread t = new Thread(r);
                     t.setName("batch-processor-" + counter.incrementAndGet());
-                    t.setDaemon(false);
+                    t.setDaemon(true);
                     return t;
                 }
             }
@@ -75,7 +75,7 @@ public class BatchProcessingService {
         processingQueue.offer(job);
         jobStatusMap.put(jobId, createBatchJobStatus(job));
 
-        processBulkMemoryIngestionAsync(jobId, memories);
+        batchExecutor.submit(() -> processBulkMemoryIngestionAsync(jobId, memories));
 
         return jobId;
     }
@@ -98,7 +98,7 @@ public class BatchProcessingService {
         processingQueue.offer(job);
         jobStatusMap.put(jobId, createBatchJobStatus(job));
 
-        processBulkRepairAsync(jobId, memoryIds);
+        batchExecutor.submit(() -> processBulkRepairAsync(jobId, memoryIds));
 
         return jobId;
     }
@@ -121,7 +121,7 @@ public class BatchProcessingService {
         processingQueue.offer(job);
         jobStatusMap.put(jobId, createBatchJobStatus(job));
 
-        processBulkDeletionAsync(jobId, memoryIds);
+        batchExecutor.submit(() -> processBulkDeletionAsync(jobId, memoryIds));
 
         return jobId;
     }
@@ -246,6 +246,8 @@ public class BatchProcessingService {
             if (status != null) {
                 status.setStatus(BatchJobStatus.JobStatus.FAILED);
                 status.setErrorMessage(e.getMessage());
+                status.setCompleted(true);
+                status.setCompletedAt(System.currentTimeMillis());
             }
         }
     }
@@ -287,6 +289,8 @@ public class BatchProcessingService {
             if (status != null) {
                 status.setStatus(BatchJobStatus.JobStatus.FAILED);
                 status.setErrorMessage(e.getMessage());
+                status.setCompleted(true);
+                status.setCompletedAt(System.currentTimeMillis());
             }
         }
     }
@@ -328,11 +332,18 @@ public class BatchProcessingService {
             if (status != null) {
                 status.setStatus(BatchJobStatus.JobStatus.FAILED);
                 status.setErrorMessage(e.getMessage());
+                status.setCompleted(true);
+                status.setCompletedAt(System.currentTimeMillis());
             }
         }
     }
 
     // ==================== CHUNK PROCESSING ====================
+
+    @org.springframework.context.event.EventListener(org.springframework.context.event.ContextClosedEvent.class)
+    public void shutdown() {
+        batchExecutor.shutdown();
+    }
 
     private void processMemoryChunk(List<MemoryDTO.MemoryCreateRequest> chunk, String jobId, BatchJobStatus status) {
         for (MemoryDTO.MemoryCreateRequest memory : chunk) {
@@ -410,7 +421,7 @@ public class BatchProcessingService {
         long processed = status.getProcessedItems();
         long total = status.getTotalItems();
         if (total == 0) return 0.0;
-        return (double) (processed - status.getErrorCount()) / total;
+        return (double) processed / total;
     }
 
     private void recordBatchOperation(String operationType, long count) {
@@ -474,7 +485,7 @@ public class BatchProcessingService {
 
         public double getSuccessRate() {
             if (totalItems == 0) return 0.0;
-            return (double) (processedItems - errorCount) / totalItems;
+            return (double) processedItems / totalItems;
         }
     }
 }

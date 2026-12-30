@@ -14,7 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
+import java.util.List;
 
 @Slf4j
 @Component
@@ -38,7 +40,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (username != null) {
                     UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
-                            username, null, new ArrayList<>()
+                            userId + "-" + username, null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + (role != null ? role : "USER")))
                         );
                     authentication.setDetails(new WebAuthenticationDetailsSource()
                         .buildDetails(request));

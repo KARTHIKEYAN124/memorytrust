@@ -1,13 +1,12 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Cookies from 'js-cookie';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useLogin } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,9 +20,9 @@ export default function LoginPage() {
 
     try {
       const response = await login.mutateAsync(formData);
-      Cookies.set(process.env.NEXT_PUBLIC_JWT_STORAGE_KEY || 'memorytrust_token', response.token, {
-        expires: new Date(Date.now() + response.expiresIn * 1000),
-      });
+      if (response.token) localStorage.setItem('memorytrust_spring_access_token', response.token);
+      else if (response.user) localStorage.removeItem('memorytrust_spring_access_token');
+      else throw new Error('The server did not create a session.');
       router.push('/dashboard');
     } catch (err: any) {
       setError(err.response?.data?.error?.message || 'Login failed. Please try again.');
@@ -74,32 +73,10 @@ export default function LoginPage() {
                 required
               />
 
-              <div className="flex items-center justify-between text-sm">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" className="w-4 h-4 rounded border-slate-300" />
-                  <span className="text-slate-600">Remember me</span>
-                </label>
-                <Link href="#" className="text-primary-600 hover:text-primary-700 font-medium">
-                  Forgot password?
-                </Link>
-              </div>
-
-              <Button
-                type="submit"
-                fullWidth
-                disabled={login.isPending}
-                className="mt-6"
-              >
+              <Button type="submit" fullWidth disabled={login.isPending} className="mt-6">
                 {login.isPending ? 'Signing in...' : 'Sign In'}
               </Button>
             </form>
-
-            {/* Demo Credentials */}
-            <div className="mt-6 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <p className="text-xs font-medium text-slate-600 mb-2">Demo Credentials:</p>
-              <p className="text-xs text-slate-600">Email: demo@memorytrust.local</p>
-              <p className="text-xs text-slate-600">Password: Demo@1234</p>
-            </div>
           </CardBody>
         </Card>
 

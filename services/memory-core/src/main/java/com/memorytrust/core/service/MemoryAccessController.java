@@ -2,8 +2,11 @@ package com.memorytrust.core.service;
 
 import com.memorytrust.core.entity.Memory;
 import com.memorytrust.core.entity.MemoryAuditLog;
+import com.memorytrust.core.entity.User;
 import com.memorytrust.core.entity.Workspace;
 import com.memorytrust.core.repository.MemoryAuditLogRepository;
+import com.memorytrust.core.repository.MemoryRepository;
+import com.memorytrust.core.repository.UserRepository;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +26,8 @@ import java.util.stream.Collectors;
 public class MemoryAccessController {
 
     private final MemoryAuditLogRepository auditLogRepository;
+    private final MemoryRepository memoryRepository;
+    private final UserRepository userRepository;
     private final RedisTemplate<String, String> redisTemplate;
 
     private static final String PERMISSION_CACHE_PREFIX = "permissions:";
@@ -48,8 +53,12 @@ public class MemoryAccessController {
     }
 
     public MemoryAccessController(MemoryAuditLogRepository auditLogRepository,
+                                  MemoryRepository memoryRepository,
+                                  UserRepository userRepository,
                                   RedisTemplate<String, String> redisTemplate) {
         this.auditLogRepository = auditLogRepository;
+        this.memoryRepository = memoryRepository;
+        this.userRepository = userRepository;
         this.redisTemplate = redisTemplate;
     }
 
@@ -107,6 +116,13 @@ public class MemoryAccessController {
     }
 
     private boolean hasPermission(String userId, Long memoryId, String action, String workspaceId) {
+        Memory memory = memoryRepository.findById(memoryId).orElse(null);
+        if (memory == null || !Long.valueOf(parseWorkspaceId(workspaceId)).equals(memory.getWorkspace().getId())) {
+            return false;
+        }
+        if (!isWithinTenantBoundary(userId, workspaceId)) {
+            return false;
+        }
         String cacheKey = PERMISSION_CACHE_PREFIX + userId + ":" + memoryId + ":" + action;
 
         try {
@@ -119,14 +135,7 @@ public class MemoryAccessController {
         }
 
         // Check RBAC-based permissions
-        boolean hasPermission = switch (action.toUpperCase()) {
-            case "READ" -> canRead(userId, workspaceId);
-            case "CREATE" -> canCreate(userId, workspaceId);
-            case "UPDATE" -> canUpdate(userId, workspaceId);
-            case "DELETE" -> canDelete(userId, workspaceId);
-            case "SHARE" -> canShare(userId, workspaceId);
-            default -> false;
-        };
+        boolean hasPermission = hasWorkspacePermission(userId, workspaceId, action);
 
         // Cache the result
         try {
@@ -140,34 +149,31 @@ public class MemoryAccessController {
     }
 
     private boolean hasWorkspacePermission(String userId, String workspaceId, String action) {
-        // In production, this would check actual role assignments
-        // For now, returning true for authorized operations
-        return true;
+        return isWithinTenantBoundary(userId, workspaceId) && switch (action.toUpperCase()) {
+            case "READ", "CREATE", "UPDATE" -> true;
+            case "DELETE", "SHARE" -> getUser(userId)
+                .map(user -> user.getRole() == User.UserRole.ADMIN
+                    || user.getRole() == User.UserRole.WORKSPACE_ADMIN)
+                .orElse(false);
+            default -> false;
+        };
     }
 
-    private boolean canRead(String userId, String workspaceId) {
-        // Check if user is part of workspace and has read role
-        return true;
+    private long parseWorkspaceId(String workspaceId) {
+        try {
+            return Long.parseLong(workspaceId);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Invalid workspace identifier", exception);
+        }
     }
 
-    private boolean canCreate(String userId, String workspaceId) {
-        // Check if user has EDITOR or ADMIN role
-        return true;
-    }
-
-    private boolean canUpdate(String userId, String workspaceId) {
-        // Check if user has EDITOR or ADMIN role
-        return true;
-    }
-
-    private boolean canDelete(String userId, String workspaceId) {
-        // Check if user has ADMIN role
-        return true;
-    }
-
-    private boolean canShare(String userId, String workspaceId) {
-        // Check if user has ADMIN or MANAGER role
-        return true;
+    private Optional<User> getUser(String userId) {
+        try {
+            return userRepository.findById(Long.parseLong(userId))
+                .filter(User::isAccountActive);
+        } catch (NumberFormatException exception) {
+            return Optional.empty();
+        }
     }
 
     private boolean isWithinTenantBoundary(String userId, String workspaceId) {
@@ -183,8 +189,11 @@ public class MemoryAccessController {
             log.debug("Tenant cache lookup failed", e);
         }
 
-        // Check actual tenant membership
-        boolean isValid = true; // Would check actual membership
+        long numericWorkspaceId = parseWorkspaceId(workspaceId);
+        boolean isValid = getUser(userId)
+            .map(user -> user.getWorkspaces().stream()
+                .anyMatch(workspace -> workspace.getId().equals(numericWorkspaceId) && workspace.isActive()))
+            .orElse(false);
 
         try {
             redisTemplate.opsForValue().set(cacheKey, isValid ? "VALID" : "INVALID",

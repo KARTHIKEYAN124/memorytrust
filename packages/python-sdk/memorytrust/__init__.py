@@ -13,6 +13,10 @@ from memorytrust.models import (
     RepairRequest,
     MemoryHistory,
     VerificationResult,
+    AuthResponse,
+    ConflictResolution,
+    SearchQuery,
+    SearchResponse,
 )
 from memorytrust.exceptions import (
     MemoryTrustError,
@@ -21,6 +25,7 @@ from memorytrust.exceptions import (
     NotFoundError,
     ConflictError,
     RateLimitError,
+    TimeoutError,
 )
 
 __version__ = "1.0.0"
@@ -36,10 +41,15 @@ __all__ = [
     "RepairRequest",
     "MemoryHistory",
     "VerificationResult",
+    "AuthResponse",
+    "ConflictResolution",
+    "SearchQuery",
+    "SearchResponse",
     "MemoryTrustError",
     "APIError",
     "ValidationError",
     "NotFoundError",
     "ConflictError",
     "RateLimitError",
+    "TimeoutError",
 ]

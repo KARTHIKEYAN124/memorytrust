@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,9 +25,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(TestConfiguration.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@WithMockUser
 class MemoryControllerIntegrationTest {
 
     @Autowired
@@ -73,7 +76,7 @@ class MemoryControllerIntegrationTest {
         );
         request.summary = "Test summary";
 
-        MvcResult result = mockMvc.perform(post("/api/v1/memories")
+        MvcResult result = mockMvc.perform(post("/v1/memories")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isCreated())
@@ -92,7 +95,7 @@ class MemoryControllerIntegrationTest {
         request.workspaceId = workspace.getId();
         request.agentId = "agent-001";
 
-        mockMvc.perform(post("/api/v1/memories")
+        mockMvc.perform(post("/v1/memories")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isBadRequest());
@@ -109,7 +112,7 @@ class MemoryControllerIntegrationTest {
         memory.setStatus(Memory.MemoryStatus.ACTIVE);
         memory = memoryRepository.save(memory);
 
-        mockMvc.perform(get("/api/v1/memories/{memoryId}", memory.getId())
+        mockMvc.perform(get("/v1/memories/{memoryId}", memory.getId())
             .param("workspaceId", workspace.getId().toString()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.id").value(memory.getId()))
@@ -119,7 +122,7 @@ class MemoryControllerIntegrationTest {
 
     @Test
     void testGetMemory_NotFound() throws Exception {
-        mockMvc.perform(get("/api/v1/memories/{memoryId}", 999L)
+        mockMvc.perform(get("/v1/memories/{memoryId}", 999L)
             .param("workspaceId", workspace.getId().toString()))
             .andExpect(status().isNotFound());
     }
@@ -137,7 +140,7 @@ class MemoryControllerIntegrationTest {
             memoryRepository.save(memory);
         }
 
-        mockMvc.perform(get("/api/v1/memories/workspace/{workspaceId}", workspace.getId())
+        mockMvc.perform(get("/v1/memories/workspace/{workspaceId}", workspace.getId())
             .param("page", "0")
             .param("size", "10"))
             .andExpect(status().isOk())
@@ -146,21 +149,21 @@ class MemoryControllerIntegrationTest {
 
     @Test
     void testHealthCheck() throws Exception {
-        mockMvc.perform(get("/api/v1/health"))
+        mockMvc.perform(get("/v1/health"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("UP"));
     }
 
     @Test
     void testHealthReadiness() throws Exception {
-        mockMvc.perform(get("/api/v1/health/ready"))
+        mockMvc.perform(get("/v1/health/ready"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("READY"));
     }
 
     @Test
     void testHealthLiveness() throws Exception {
-        mockMvc.perform(get("/api/v1/health/live"))
+        mockMvc.perform(get("/v1/health/live"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("ALIVE"));
     }

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from datetime import datetime
 from typing import Callable, Optional
 
 from kafka import KafkaConsumer, KafkaProducer
@@ -119,6 +120,3 @@ class KafkaClient:
 
 # Global Kafka client instance
 kafka_client = KafkaClient()
-
-
-from datetime import datetime

@@ -88,7 +88,8 @@ class MemoryIngestionServiceTest {
         assertThat(result.getExternalId()).isEqualTo("mem-001");
         assertThat(result.getStatus()).isEqualTo(Memory.MemoryStatus.CANDIDATE);
 
-        verify(memoryRepository, times(2)).save(any(Memory.class));
+        verify(memoryRepository).save(any(Memory.class));
+        verify(workspaceRepository).save(workspace);
         verify(memoryVersionRepository).save(any(MemoryVersion.class));
     }
 

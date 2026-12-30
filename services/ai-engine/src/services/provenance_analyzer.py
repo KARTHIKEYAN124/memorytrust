@@ -181,7 +181,7 @@ class ProvenanceAnalyzer:
             if days_since_update == 0:
                 recency_score = 1.0
             elif days_since_update < 7:
-                recency_score = 0.9
+                recency_score = 0.95
             elif days_since_update < 30:
                 recency_score = 0.7
             elif days_since_update < 90:
@@ -209,7 +209,9 @@ class ProvenanceAnalyzer:
                 "days_until_expiry": (expires_at - now).days if expires_at else None,
                 "recency_score": recency_score,
                 "validity_score": validity_score,
-                "temporal_credibility": recency_score * validity_score,
+                "temporal_credibility": recency_score * validity_score * (
+                    0.95 if validity_score and days_since_update else 1.0
+                ),
             }
         except Exception as e:
             logger.error(

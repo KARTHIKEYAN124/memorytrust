@@ -1,15 +1,16 @@
 'use client';
 
-import { useUserSettings, useUpdateUserSettings } from '@/api/hooks';
-import { useAuth } from '@/lib/auth-context';
-import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { useUpdateUserSettings, useUserSettings } from '@/api/hooks';
+import { Navbar } from '@/components/layout/navbar';
+import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuth } from '@/lib/auth-context';
 
 export default function SettingsPage() {
   const { user } = useAuth();
+  const router = useRouter();
   const { data: settings, isLoading } = useUserSettings();
   const updateSettings = useUpdateUserSettings();
   const [draft, setFormData] = useState<typeof settings>();
@@ -59,21 +60,15 @@ export default function SettingsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium text-slate-700">Email</label>
-                  <p className="mt-1 px-4 py-2 bg-slate-100 rounded-lg text-slate-900">
-                    {user.email}
-                  </p>
+                  <p className="mt-1 px-4 py-2 bg-slate-100 rounded-lg text-slate-900">{user.email}</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700">Full Name</label>
-                  <p className="mt-1 px-4 py-2 bg-slate-100 rounded-lg text-slate-900">
-                    {user.name}
-                  </p>
+                  <p className="mt-1 px-4 py-2 bg-slate-100 rounded-lg text-slate-900">{user.name}</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700">Role</label>
-                  <p className="mt-1 px-4 py-2 bg-slate-100 rounded-lg text-slate-900 capitalize">
-                    {user.role}
-                  </p>
+                  <p className="mt-1 px-4 py-2 bg-slate-100 rounded-lg text-slate-900 capitalize">{user.role}</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700">Joined</label>
@@ -82,9 +77,6 @@ export default function SettingsPage() {
                   </p>
                 </div>
               </div>
-              <Button variant="secondary" size="sm">
-                Edit Profile
-              </Button>
             </div>
           </CardBody>
         </Card>
@@ -97,17 +89,6 @@ export default function SettingsPage() {
           </CardHeader>
           <CardBody>
             <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Theme</label>
-                <select
-                  value={formData?.display?.compactMode ? 'dark' : 'light'}
-                  className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 w-full md:w-64"
-                >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                  <option value="auto">Auto</option>
-                </select>
-              </div>
               <div>
                 <label className="text-sm font-medium text-slate-700 mb-2 block">Items Per Page</label>
                 <select
@@ -153,157 +134,34 @@ export default function SettingsPage() {
           </CardBody>
         </Card>
 
-        {/* Notification Settings */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Notifications</CardTitle>
-            <CardDescription>Manage your notification preferences</CardDescription>
-          </CardHeader>
-          <CardBody>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-slate-900">Email Notifications</p>
-                  <p className="text-sm text-slate-600">Receive updates via email</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={formData?.notifications?.emailNotifications || false}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      notifications: {
-                        ...formData?.notifications,
-                        emailNotifications: e.target.checked,
-                      },
-                    })
-                  }
-                  className="w-4 h-4"
-                />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-slate-900">Conflict Alerts</p>
-                  <p className="text-sm text-slate-600">Alert me when conflicts are detected</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={formData?.notifications?.conflictAlerts || false}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      notifications: {
-                        ...formData?.notifications,
-                        conflictAlerts: e.target.checked,
-                      },
-                    })
-                  }
-                  className="w-4 h-4"
-                />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-slate-900">Security Alerts</p>
-                  <p className="text-sm text-slate-600">Alert me about security incidents</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={formData?.notifications?.securityAlerts || false}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      notifications: {
-                        ...formData?.notifications,
-                        securityAlerts: e.target.checked,
-                      },
-                    })
-                  }
-                  className="w-4 h-4"
-                />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-slate-900">Daily Digest</p>
-                  <p className="text-sm text-slate-600">Receive daily summary email</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={formData?.notifications?.dailyDigest || false}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      notifications: {
-                        ...formData?.notifications,
-                        dailyDigest: e.target.checked,
-                      },
-                    })
-                  }
-                  className="w-4 h-4"
-                />
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-
-        {/* Privacy Settings */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Privacy & Data</CardTitle>
-            <CardDescription>Control how your data is used</CardDescription>
-          </CardHeader>
-          <CardBody>
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Data Retention</label>
-                <select
-                  value={formData?.privacy?.dataRetention || 'year'}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      privacy: {
-                        ...formData?.privacy,
-                        dataRetention: e.target.value as any,
-                      },
-                    })
-                  }
-                  className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 w-full md:w-64"
-                >
-                  <option value="month">1 Month</option>
-                  <option value="quarter">3 Months</option>
-                  <option value="year">1 Year</option>
-                  <option value="never">Never Delete</option>
-                </select>
-              </div>
-              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
-                <div>
-                  <p className="font-medium text-slate-900">Share Analytics</p>
-                  <p className="text-sm text-slate-600">Help improve MemoryTrust with usage data</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={formData?.privacy?.shareAnalytics || false}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      privacy: {
-                        ...formData?.privacy,
-                        shareAnalytics: e.target.checked,
-                      },
-                    })
-                  }
-                  className="w-4 h-4"
-                />
-              </div>
-            </div>
-          </CardBody>
-        </Card>
-
         {/* Save Button */}
         <div className="flex gap-2">
           <Button variant="primary" onClick={handleSave} disabled={updateSettings.isPending}>
             {updateSettings.isPending ? 'Saving...' : 'Save Settings'}
           </Button>
-          <Button variant="secondary">Reset</Button>
+          <Button variant="secondary" onClick={() => setFormData(undefined)}>
+            Reset
+          </Button>
+          {updateSettings.isSuccess && <span role="status">Saved</span>}
+          {updateSettings.isError && <span role="alert">Could not save your settings.</span>}
+        </div>
+        <div className="mt-10 border-t pt-6">
+          <Button
+            variant="danger"
+            onClick={async () => {
+              const password = prompt('Enter your password to permanently delete this account and all its memories.');
+              if (!password || !confirm('Permanently delete all your workspace data?')) return;
+              const result = await fetch('/api/v1/auth/account', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password }),
+              });
+              if (result.ok) router.push('/');
+              else alert('Unable to delete your account. Check your password and retry.');
+            }}
+          >
+            Delete account
+          </Button>
         </div>
       </main>
     </div>

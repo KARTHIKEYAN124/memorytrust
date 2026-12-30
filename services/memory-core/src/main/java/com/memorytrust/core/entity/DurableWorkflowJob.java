@@ -73,8 +73,8 @@ public class DurableWorkflowJob {
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "workflow_job_metadata", joinColumns = @JoinColumn(name = "job_id"))
-    @MapKeyColumn(name = "key")
-    @Column(name = "value")
+    @MapKeyColumn(name = "metadata_key")
+    @Column(name = "metadata_value", columnDefinition = "TEXT")
     private Map<String, String> metadata = new HashMap<>();
 
     @CreationTimestamp

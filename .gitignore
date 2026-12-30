@@ -4,6 +4,7 @@ vendor/
 target/
 __pycache__/
 *.pyc
+*.egg-info/
 .venv/
 env/
 venv/

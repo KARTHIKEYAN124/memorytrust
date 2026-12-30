@@ -22,7 +22,7 @@ RUN apk add --no-cache curl
 WORKDIR /app
 
 # Copy JAR from builder
-COPY --from=builder /app/target/*.jar app.jar
+COPY --from=builder /app/target/memory-core-*.jar app.jar
 
 # Create non-root user
 RUN addgroup -g 1000 appuser && \
@@ -32,11 +32,11 @@ RUN addgroup -g 1000 appuser && \
 USER appuser
 
 # Expose port
-EXPOSE 8081
+EXPOSE 8080
 
 # Health checks
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:8081/api/v1/health || exit 1
+    CMD curl -f http://localhost:8080/api/v1/health || exit 1
 
 # Spring Boot application entry point
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

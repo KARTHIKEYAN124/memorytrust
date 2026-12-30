@@ -1,17 +1,17 @@
 'use client';
 
+import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { useKnowledgeGraph } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 
 export default function MemoryGraphPage() {
-  const [params, setParams] = useState({ depth: 2 });
-  const { data: graph, isLoading } = useKnowledgeGraph(params);
+  const [search, setSearch] = useState('');
+  const { data: graph, isLoading, refetch } = useKnowledgeGraph();
 
   const nodeTypes = {
     memory: { icon: '🧠', color: '#0ea5e9' },
@@ -44,44 +44,53 @@ export default function MemoryGraphPage() {
           <CardBody>
             <div className="flex flex-col sm:flex-row gap-4 items-end">
               <div className="flex-1">
-                <label className="text-sm font-medium text-slate-700 mb-2 block">Graph Depth</label>
-                <select
-                  value={params.depth}
-                  onChange={(e) => setParams({ ...params, depth: parseInt(e.target.value) })}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value={1}>1 level</option>
-                  <option value={2}>2 levels</option>
-                  <option value={3}>3 levels</option>
-                </select>
+                <label className="text-sm font-medium text-slate-700 mb-2 block">Filter memories</label>
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search the graph" />
               </div>
-              <Button variant="primary">Refresh Graph</Button>
+              <Button variant="primary" onClick={() => refetch()}>
+                Refresh Graph
+              </Button>
             </div>
           </CardBody>
         </Card>
 
         {/* Graph Container */}
-        <Card className="mb-6 h-96 md:h-screen">
+        <Card className="mb-6">
           <CardBody>
             {!isLoading && graph ? (
-              <div className="relative w-full h-full bg-slate-50 rounded border border-slate-200 flex items-center justify-center">
-                {/* Placeholder for React Flow visualization */}
-                <div className="text-center">
-                  <p className="text-slate-600 mb-4">
-                    Interactive graph visualization - {graph.nodes.length} nodes, {graph.edges.length} edges
-                  </p>
-                  <div className="inline-block">
-                    {Object.entries(nodeTypes).map(([type, { icon }]) => (
-                      <span key={type} className="mr-4 inline-flex items-center gap-1">
-                        <span>{icon}</span>
-                        <span className="text-xs text-slate-600 capitalize">{type}</span>
-                      </span>
-                    ))}
-                  </div>
-                  <p className="text-xs text-slate-500 mt-4">
-                    Graph rendering engine initialized. Ready for interactive visualization.
-                  </p>
-                </div>
+              <div className="space-y-4">
+                {!graph.edges.length && (
+                  <a className="text-primary-700" href="/memories">
+                    Add your first memory to build the graph
+                  </a>
+                )}
+                {graph.nodes
+                  .filter((n) => n.type === 'source')
+                  .map((n) => (
+                    <div key={n.id} className="flex items-center gap-6">
+                      <strong className="rounded-lg p-3 bg-primary-100 break-all">{n.label}</strong>
+                      <ul className="border-l-2 border-primary-300 flex-1">
+                        {graph.edges
+                          .filter((e) => e.source === n.id)
+                          .map((e) => graph.nodes.find((m) => m.id === e.target))
+                          .map(
+                            (m) =>
+                              m &&
+                              m.label.toLowerCase().includes(search.toLowerCase()) && (
+                                <li key={m.id} className="flex items-center py-2">
+                                  <span className="w-6 border-t-2 border-primary-300" />
+                                  <a
+                                    className="bg-slate-100 hover:bg-primary-100 p-3 rounded-lg break-all"
+                                    href={'/memories/' + m.id}
+                                  >
+                                    {m.label}
+                                  </a>
+                                </li>
+                              )
+                          )}
+                      </ul>
+                    </div>
+                  ))}
               </div>
             ) : (
               <div className="w-full h-full flex items-center justify-center">

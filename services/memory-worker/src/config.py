@@ -9,11 +9,11 @@ from pydantic_settings import BaseSettings
 class DatabaseSettings(BaseSettings):
     """Database configuration."""
 
-    host: str = os.getenv("DB_HOST", "localhost")
-    port: int = int(os.getenv("DB_PORT", 5432))
-    user: str = os.getenv("DB_USER", "postgres")
-    password: str = os.getenv("DB_PASSWORD", "postgres")
-    database: str = os.getenv("DB_NAME", "memorytrust")
+    host: str = os.getenv("DATABASE_HOST", os.getenv("DB_HOST", "localhost"))
+    port: int = int(os.getenv("DATABASE_PORT", os.getenv("DB_PORT", 5432)))
+    user: str = os.getenv("DATABASE_USER", os.getenv("DB_USER", "postgres"))
+    password: str = os.getenv("DATABASE_PASSWORD", os.getenv("DB_PASSWORD", "postgres"))
+    database: str = os.getenv("DATABASE_NAME", os.getenv("DB_NAME", "memorytrust"))
     pool_size: int = int(os.getenv("DB_POOL_SIZE", 20))
     max_overflow: int = int(os.getenv("DB_MAX_OVERFLOW", 10))
     echo: bool = os.getenv("DB_ECHO", "false").lower() == "true"

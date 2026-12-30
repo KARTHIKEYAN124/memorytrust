@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
-import Cookies from 'js-cookie';
+import { redirect } from 'next/navigation';
 
 export class ApiClient {
   private client: AxiosInstance;
@@ -10,34 +10,36 @@ export class ApiClient {
 
     this.client = axios.create({
       baseURL: this.baseURL,
+      withCredentials: !process.env.NEXT_PUBLIC_API_URL,
       timeout: parseInt(process.env.NEXT_PUBLIC_API_TIMEOUT || '30000', 10),
       headers: {
         'Content-Type': 'application/json',
-        'Accept': 'application/json',
+        Accept: 'application/json',
       },
     });
 
-    // Request interceptor - add auth token
-    this.client.interceptors.request.use(
-      (config) => {
-        const token = Cookies.get(process.env.NEXT_PUBLIC_JWT_STORAGE_KEY || 'memorytrust_token');
-        if (token) {
-          config.headers.Authorization = `Bearer ${token}`;
-        }
-        return config;
-      },
-      (error) => Promise.reject(error)
-    );
+    this.client.interceptors.request.use((config) => {
+      if (process.env.NEXT_PUBLIC_API_URL) {
+        const token = localStorage.getItem('memorytrust_spring_access_token');
+        if (token) config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    });
 
     // Response interceptor - handle errors
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError) => {
-        if (error.response?.status === 401) {
+        if (
+          error.response?.status === 401 &&
+          typeof window !== 'undefined' &&
+          !error.config?.url?.includes('/api/v1/auth/') &&
+          window.location.pathname !== '/' &&
+          !window.location.pathname.startsWith('/auth/')
+        ) {
           // Clear auth and redirect to login
-          Cookies.remove(process.env.NEXT_PUBLIC_JWT_STORAGE_KEY || 'memorytrust_token');
           if (typeof window !== 'undefined') {
-            window.location.href = '/auth/login';
+            redirect('/auth/login');
           }
         }
         return Promise.reject(error);

@@ -23,7 +23,7 @@ public interface WorkspaceRepository extends JpaRepository<Workspace, Long> {
     @Query("SELECT w FROM Workspace w WHERE w.organization.id = :orgId")
     List<Workspace> findByOrganizationId(@Param("orgId") Long orgId);
 
-    @Query("SELECT w FROM Workspace w LEFT JOIN w.users u WHERE w.id = :workspaceId AND (u.id = :userId OR :userId IN w.agentIds)")
+    @Query("SELECT DISTINCT w FROM Workspace w LEFT JOIN w.users u LEFT JOIN w.agentIds a WHERE w.id = :workspaceId AND (u.id = :userId OR a = CAST(:userId AS string))")
     Optional<Workspace> findWorkspaceForUser(
         @Param("workspaceId") Long workspaceId,
         @Param("userId") Long userId

@@ -59,8 +59,8 @@ public class OutboxEvent {
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "outbox_event_metadata", joinColumns = @JoinColumn(name = "event_id"))
-    @MapKeyColumn(name = "key")
-    @Column(name = "value")
+    @MapKeyColumn(name = "metadata_key")
+    @Column(name = "metadata_value", columnDefinition = "TEXT")
     private Map<String, String> metadata = new HashMap<>();
 
     @CreationTimestamp

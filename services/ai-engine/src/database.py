@@ -1,7 +1,7 @@
 """Database configuration and session management."""
 
 import logging
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, Session
 from src.config import settings
 from src.models import Base
@@ -56,7 +56,7 @@ def health_check() -> bool:
     """Check database connection health."""
     try:
         with engine.connect() as conn:
-            conn.execute("SELECT 1")
+            conn.execute(text("SELECT 1"))
         return True
     except Exception as e:
         logger.error(f"Database health check failed: {str(e)}")

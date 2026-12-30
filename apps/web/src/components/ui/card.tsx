@@ -1,5 +1,5 @@
-import { HTMLAttributes, ReactNode } from 'react';
 import clsx from 'clsx';
+import { HTMLAttributes, ReactNode } from 'react';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;

@@ -66,7 +66,12 @@ class Memory(Base):
     embedding = Column(JSON, nullable=True)  # Store embedding vector as JSON
 
     # Relationships
-    contradictions = relationship("Contradiction", back_populates="memory", cascade="all, delete-orphan")
+    contradictions = relationship(
+        "Contradiction",
+        foreign_keys="Contradiction.memory_id",
+        back_populates="memory",
+        cascade="all, delete-orphan",
+    )
     repairs = relationship("Repair", back_populates="memory", cascade="all, delete-orphan")
     provenance_records = relationship("Provenance", back_populates="memory", cascade="all, delete-orphan")
 

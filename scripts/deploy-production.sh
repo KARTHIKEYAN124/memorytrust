@@ -51,7 +51,7 @@ echo "✅ Database backup created"
 
 # Check services are running
 echo "🔍 Checking staging services..."
-docker compose exec -T memory-core ./gradlew test > /dev/null
+docker compose exec -T memory-core mvn test > /dev/null
 docker compose exec -T ai-engine pytest -q > /dev/null
 echo "✅ All tests passed"
 

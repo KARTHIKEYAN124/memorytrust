@@ -320,6 +320,20 @@ class TrustCalculator:
 
         return recommendations
 
+    def _generate_comparison_recommendation(
+        self, overall_difference: float, key_differences: dict[str, float]
+    ) -> str:
+        """Generate an actionable comparison of two trust profiles."""
+        if overall_difference == 0:
+            return "Profiles have equal trust; review additional provenance before deciding"
+
+        higher_profile = 1 if overall_difference > 0 else 2
+        recommendation = f"Prefer profile {higher_profile} based on its higher overall trust score"
+        if key_differences:
+            factors = ", ".join(sorted(key_differences))
+            recommendation += f"; verify the differing factors: {factors}"
+        return recommendation
+
     def _generate_contradiction_recommendation(self, updated_trust: float, contradiction_strength: float) -> str:
         """Generate recommendation in response to contradiction."""
         if updated_trust < 0.3:

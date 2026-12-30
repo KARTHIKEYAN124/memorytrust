@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import JSON
+from sqlalchemy import JSON
 
 from src.database import Base
 from src.models import JobStatus

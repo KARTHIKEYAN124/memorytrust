@@ -83,7 +83,7 @@ public class HumanReviewService {
         }
 
         // Factor 3: Current escalation count
-        priorityScore += (request.getEscalationCount() * 15);
+        priorityScore += (request.getEscalationCount() != null ? request.getEscalationCount() : 0) * 15;
 
         // Factor 4: Existing manual priority
         switch (request.getPriority()) {
@@ -118,8 +118,7 @@ public class HumanReviewService {
 
         if (currentAssignments >= MAX_REVIEWS_PER_REVIEWER) {
             log.warn("Reviewer {} has reached maximum assignment limit ({})", reviewerId, MAX_REVIEWS_PER_REVIEWER);
-            escalateReview(reviewRequestId, "Reviewer workload exceeded");
-            return reviewRequest;
+            throw new IllegalArgumentException("Reviewer has reached the maximum assignment limit");
         }
 
         reviewRequest.setReviewer(reviewer);
@@ -321,7 +320,9 @@ public class HumanReviewService {
         ReviewRequest reviewRequest = reviewRequestRepository.findById(reviewRequestId)
             .orElseThrow(() -> new ResourceNotFoundException("Review request not found"));
 
-        reviewRequest.setEscalationCount(reviewRequest.getEscalationCount() + 1);
+        reviewRequest.setEscalationCount(
+            (reviewRequest.getEscalationCount() != null ? reviewRequest.getEscalationCount() : 0) + 1
+        );
 
         if (reviewRequest.getEscalationCount() >= ESCALATION_THRESHOLD) {
             reviewRequest.setStatus(ReviewRequest.ReviewStatus.ESCALATED);

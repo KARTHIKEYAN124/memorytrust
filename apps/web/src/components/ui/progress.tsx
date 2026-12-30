@@ -1,5 +1,5 @@
-import { HTMLAttributes } from 'react';
 import clsx from 'clsx';
+import { HTMLAttributes } from 'react';
 
 interface ProgressProps extends HTMLAttributes<HTMLDivElement> {
   value: number;

@@ -116,7 +116,7 @@ public class CryptoService {
                 );
                 keyVersionMap.put("master-key-1", info);
                 log.info("Cryptography service initialized with master key");
-            } else {
+            } else if (keyVersionMap.isEmpty()) {
                 log.warn("Master key not configured. Using generated keys for this session");
                 generateNewMasterKey();
             }
@@ -133,6 +133,9 @@ public class CryptoService {
         try {
             String operationId = UUID.randomUUID().toString();
             KeyVersionInfo keyInfo = getActiveKeyVersion(keyVersion);
+            if (!keyInfo.getKeyId().equals(keyVersion)) {
+                throw new SecurityException("Key version not found: " + keyVersion);
+            }
 
             byte[] plainBytes = plaintext.getBytes(StandardCharsets.UTF_8);
             byte[] iv = generateRandomIV(GCM_IV_LENGTH);
@@ -294,8 +297,9 @@ public class CryptoService {
      */
     private KeyVersionInfo getActiveKeyVersion(String preferredVersion) {
         if (preferredVersion != null && keyVersionMap.containsKey(preferredVersion)) {
-            KeyVersionInfo info = keyVersionMap.get(preferredVersion);
-            if (info.isActive()) return info;
+            // Rotated keys remain valid for explicitly versioned encryption and HMAC
+            // operations so existing data can be migrated without losing its key.
+            return keyVersionMap.get(preferredVersion);
         }
 
         return keyVersionMap.values().stream()

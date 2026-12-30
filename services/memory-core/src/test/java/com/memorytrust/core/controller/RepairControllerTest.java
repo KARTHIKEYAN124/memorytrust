@@ -267,6 +267,9 @@ class RepairControllerTest {
         // Setup
         RepairJob strategyJob = new RepairJob();
         strategyJob.setStrategy(RepairJob.RepairStrategy.RESTORE_PREVIOUS_VERSION);
+        strategyJob.setStatus(RepairJob.RepairStatus.COMPLETED);
+        strategyJob.setMemory(new Memory());
+        strategyJob.setWorkspace(new Workspace());
 
         Page<RepairJob> strategyPage = new PageImpl<>(List.of(strategyJob), PageRequest.of(0, 20), 1);
         when(repairJobRepository.findByWorkspaceAndStrategy(

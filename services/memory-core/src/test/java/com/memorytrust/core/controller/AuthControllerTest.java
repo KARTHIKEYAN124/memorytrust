@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(com.memorytrust.core.TestConfiguration.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AuthControllerTest {
@@ -67,7 +68,7 @@ class AuthControllerTest {
         when(authenticationService.register(any(AuthDTO.RegisterRequest.class)))
             .thenReturn(authResponse);
 
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
+        MvcResult result = mockMvc.perform(post("/v1/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(registerRequest)))
             .andExpect(status().isCreated())
@@ -85,7 +86,7 @@ class AuthControllerTest {
         when(authenticationService.register(any(AuthDTO.RegisterRequest.class)))
             .thenThrow(new IllegalArgumentException("Username already exists"));
 
-        mockMvc.perform(post("/api/v1/auth/register")
+        mockMvc.perform(post("/v1/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(registerRequest)))
             .andExpect(status().isBadRequest());
@@ -96,7 +97,7 @@ class AuthControllerTest {
         when(authenticationService.login(any(AuthDTO.LoginRequest.class)))
             .thenReturn(authResponse);
 
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/v1/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(loginRequest)))
             .andExpect(status().isOk())
@@ -109,7 +110,7 @@ class AuthControllerTest {
         when(authenticationService.login(any(AuthDTO.LoginRequest.class)))
             .thenThrow(new IllegalArgumentException("Invalid password"));
 
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/v1/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(loginRequest)))
             .andExpect(status().isUnauthorized());
@@ -118,9 +119,9 @@ class AuthControllerTest {
     @Test
     void testLogin_UserNotFound() throws Exception {
         when(authenticationService.login(any(AuthDTO.LoginRequest.class)))
-            .thenThrow(new Exception("User not found"));
+            .thenThrow(new com.memorytrust.core.exception.ResourceNotFoundException("User not found"));
 
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/v1/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(loginRequest)))
             .andExpect(status().isUnauthorized());
@@ -134,7 +135,7 @@ class AuthControllerTest {
         when(authenticationService.refreshToken(request.getRefreshToken()))
             .thenReturn(authResponse);
 
-        mockMvc.perform(post("/api/v1/auth/refresh-token")
+        mockMvc.perform(post("/v1/auth/refresh-token")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isOk())
@@ -149,7 +150,7 @@ class AuthControllerTest {
         when(authenticationService.refreshToken(request.getRefreshToken()))
             .thenThrow(new IllegalArgumentException("Invalid or expired refresh token"));
 
-        mockMvc.perform(post("/api/v1/auth/refresh-token")
+        mockMvc.perform(post("/v1/auth/refresh-token")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isUnauthorized());

@@ -1,5 +1,5 @@
 # Build stage
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -16,7 +16,7 @@ COPY . .
 RUN npm run build
 
 # Production stage
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
@@ -31,6 +31,7 @@ RUN npm ci --only=production || npm install --production
 
 # Copy built application from builder
 COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/next.config.js ./next.config.js
 COPY --from=builder /app/public ./public
 
 # Create non-root user for security

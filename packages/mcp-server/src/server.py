@@ -18,6 +18,7 @@ from uuid import UUID
 import httpx
 import structlog
 from mcp.server import Server
+from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
 from pydantic import BaseModel, Field, ValidationError as PydanticValidationError
 
@@ -65,11 +66,11 @@ class MCPServerConfig(BaseModel):
     def validate_required_fields(self) -> None:
         """Validate that required fields are set."""
         if not self.api_base_url:
-            raise ValueError("MEMORYTRUST_API_BASE_URL environment variable is required")
+            raise ValueError("api_base_url is required (MEMORYTRUST_API_BASE_URL)")
         if not self.api_key:
-            raise ValueError("MEMORYTRUST_API_KEY environment variable is required")
+            raise ValueError("api_key is required (MEMORYTRUST_API_KEY)")
         if not self.user_id:
-            raise ValueError("MEMORYTRUST_USER_ID environment variable is required")
+            raise ValueError("user_id is required (MEMORYTRUST_USER_ID)")
 
 
 class MemoryTrustMCPServer:
@@ -103,16 +104,12 @@ class MemoryTrustMCPServer:
         self._client: Optional[httpx.AsyncClient] = None
         self._setup_tools()
 
+    async def _list_tools(self) -> list[Tool]:
+        """Return the registered tool definitions."""
+        return await self._list_tools_handler()
+
     def _setup_tools(self) -> None:
         """Register MCP tools."""
-        self.server.set_loggable_tool("add_memory", False)
-        self.server.set_loggable_tool("search_memories", False)
-        self.server.set_loggable_tool("get_memory", False)
-        self.server.set_loggable_tool("verify_memory", False)
-        self.server.set_loggable_tool("list_conflicts", False)
-        self.server.set_loggable_tool("export_memories", False)
-
-        # Register tool handlers
         @self.server.call_tool()
         async def handle_tool_call(name: str, arguments: dict[str, Any]) -> list[TextContent]:
             """Handle tool calls from MCP clients."""
@@ -158,7 +155,6 @@ class MemoryTrustMCPServer:
                 ]
 
         # List available tools
-        @self.server.list_tools()
         async def handle_list_tools() -> list[Tool]:
             """List available MCP tools."""
             return [
@@ -300,6 +296,11 @@ class MemoryTrustMCPServer:
                 ),
             ]
 
+        self._list_tools_handler = handle_list_tools
+        self.server.list_tools()(handle_list_tools)
+        self.server.list_tools = self._list_tools
+
+
     async def _get_client(self) -> httpx.AsyncClient:
         """Get or create HTTP client."""
         if self._client is None:
@@ -337,7 +338,7 @@ class MemoryTrustMCPServer:
             ValueError: If the request fails
         """
         client = await self._get_client()
-        url = f"{self.config.api_base_url}/api/v1{endpoint}"
+        url = f"{self.config.api_base_url.rstrip('/')}/api/v1{endpoint}"
 
         try:
             response = await client.request(method, url, json=data, params=params)
@@ -704,9 +705,13 @@ class MemoryTrustMCPServer:
         """
         try:
             await logger.ainfo("mcp_server_starting", config_summary="MCP server initialized")
-            async with self.server.stdio_session() as session:
+            async with stdio_server() as (read_stream, write_stream):
                 await logger.ainfo("mcp_session_started")
-                await session.wait()
+                await self.server.run(
+                    read_stream,
+                    write_stream,
+                    self.server.create_initialization_options(),
+                )
         except Exception as e:
             await logger.aerror("mcp_server_error", error=str(e), exc_info=True)
             raise

@@ -1,6 +1,6 @@
-import { ButtonHTMLAttributes, forwardRef } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import clsx from 'clsx';
+import { ButtonHTMLAttributes, forwardRef } from 'react';
 
 const buttonVariants = cva(
   'inline-flex items-center justify-center rounded-lg font-medium transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
@@ -35,11 +35,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Va
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, fullWidth, ...props }, ref) => (
-    <button
-      ref={ref}
-      className={clsx(buttonVariants({ variant, size, fullWidth }), className)}
-      {...props}
-    />
+    <button ref={ref} className={clsx(buttonVariants({ variant, size, fullWidth }), className)} {...props} />
   )
 );
 

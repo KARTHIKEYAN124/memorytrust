@@ -1,13 +1,13 @@
 'use client';
 
+import { AlertTriangle, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useAgents, useCreateAgent } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { Plus, AlertTriangle } from 'lucide-react';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function AgentsPage() {
   const [page, setPage] = useState(1);
@@ -15,6 +15,7 @@ export default function AgentsPage() {
   const [showNewAgentForm, setShowNewAgentForm] = useState(false);
   const { data: agents, isLoading } = useAgents({ page, limit: 20, status: filterStatus });
   const createAgent = useCreateAgent();
+  const totalPages = Math.max(1, Math.ceil((agents?.total ?? 0) / 20));
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, 'primary' | 'success' | 'warning' | 'danger' | 'slate'> = {
@@ -49,9 +50,19 @@ export default function AgentsPage() {
             </CardHeader>
             <CardBody>
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  // Handle form submission
+                  const data = new FormData(e.currentTarget);
+                  try {
+                    await createAgent.mutateAsync({
+                      name: String(data.get('name')),
+                      description: String(data.get('description')),
+                    });
+                  } catch {
+                    window.alert('Could not register this agent.');
+                    return;
+                  }
+                  setFilterStatus(undefined);
                   setShowNewAgentForm(false);
                 }}
                 className="space-y-4"
@@ -59,11 +70,16 @@ export default function AgentsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <input
                     type="text"
+                    required
+                    name="name"
+                    maxLength={100}
                     placeholder="Agent Name"
                     className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                   <input
                     type="text"
+                    name="description"
+                    maxLength={500}
                     placeholder="Description"
                     className="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
@@ -72,11 +88,7 @@ export default function AgentsPage() {
                   <Button variant="primary" type="submit">
                     Create Agent
                   </Button>
-                  <Button
-                    variant="secondary"
-                    type="button"
-                    onClick={() => setShowNewAgentForm(false)}
-                  >
+                  <Button variant="secondary" type="button" onClick={() => setShowNewAgentForm(false)}>
                     Cancel
                   </Button>
                 </div>
@@ -128,9 +140,7 @@ export default function AgentsPage() {
                     </div>
                   </div>
 
-                  {agent.description && (
-                    <p className="text-sm text-slate-600 mb-4">{agent.description}</p>
-                  )}
+                  {agent.description && <p className="text-sm text-slate-600 mb-4">{agent.description}</p>}
 
                   <div className="space-y-2 mb-4 text-sm">
                     <div className="flex justify-between">
@@ -139,9 +149,7 @@ export default function AgentsPage() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600">Avg Trust Score</span>
-                      <span className="font-semibold text-slate-900">
-                        {agent.avgTrustScore.toFixed(2)}
-                      </span>
+                      <span className="font-semibold text-slate-900">{agent.avgTrustScore.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600">Last Activity</span>
@@ -157,20 +165,23 @@ export default function AgentsPage() {
                         Details
                       </Button>
                     </Link>
-                    <Button variant="secondary" size="sm" fullWidth>
-                      Manage
-                    </Button>
                   </div>
                 </CardBody>
               </Card>
             ))}
           </div>
-        ) : !isLoading ? (
+        ) : !isLoading && agents && agents.data.length === 0 ? (
           <Card variant="outlined">
             <CardBody className="text-center py-12">
               <AlertTriangle className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-slate-900 mb-2">No agents</h3>
-              <p className="text-slate-600">Get started by registering a new AI agent</p>
+              <h3 className="text-lg font-semibold text-slate-900 mb-2">
+                {filterStatus ? 'No agents match this filter' : 'No agents'}
+              </h3>
+              <p className="text-slate-600">
+                {filterStatus
+                  ? 'Choose another status or clear the filter.'
+                  : 'Get started by registering a new AI agent'}
+              </p>
             </CardBody>
           </Card>
         ) : (
@@ -178,6 +189,19 @@ export default function AgentsPage() {
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="h-64 bg-slate-200 rounded-lg animate-pulse" />
             ))}
+          </div>
+        )}
+        {!isLoading && agents && (
+          <div className="flex items-center justify-between mt-6">
+            <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
+              Previous
+            </Button>
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <Button variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
           </div>
         )}
       </main>

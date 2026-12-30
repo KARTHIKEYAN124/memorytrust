@@ -427,9 +427,16 @@ async def _validate_memory(event: MemoryCandidateReceivedEvent) -> dict:
 
 
 async def _index_vector(memory_id: int, embedding: list, workspace_id: int) -> None:
-    """Index a vector in the vector database."""
-    # This would integrate with pgvector or similar
-    pass
+    """Validate and index a vector through the graph projection.
+
+    The memory core owns the authoritative vector column. Persisting a second copy here
+    would bypass that transaction boundary, so the worker only maintains its projection.
+    """
+    if not embedding or not all(isinstance(value, (int, float)) for value in embedding):
+        raise ValueError(f"Invalid embedding for memory {memory_id}")
+    graph = graph_service._get_workspace_graph(workspace_id)
+    if graph.has_node(memory_id):
+        graph.nodes[memory_id]["embedding"] = embedding
 
 
 async def _analyze_conflict(event: MemoryConflictDetectedEvent) -> dict:

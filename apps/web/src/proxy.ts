@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (process.env.NEXT_PUBLIC_DEMO_ONLY === 'true') {
+    return pathname === '/' ? NextResponse.next() : NextResponse.redirect(new URL('/#demo', request.url));
+  }
+
+  const isSpringApi = Boolean(process.env.NEXT_PUBLIC_API_URL);
 
   // Public routes that don't require authentication
   const publicRoutes = ['/', '/auth/login', '/auth/register'];
@@ -13,14 +19,14 @@ export function middleware(request: NextRequest) {
   // Allow public routes
   if (publicRoutes.includes(pathname)) {
     // If already authenticated, redirect to dashboard
-    if (token) {
+    if (isSpringApi && token && pathname === '/') {
       return NextResponse.redirect(new URL('/dashboard', request.url));
     }
     return NextResponse.next();
   }
 
   // Protect private routes
-  if (!token) {
+  if (isSpringApi && !token) {
     // If not authenticated, redirect to login
     return NextResponse.redirect(new URL('/auth/login', request.url));
   }

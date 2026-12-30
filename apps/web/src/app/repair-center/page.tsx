@@ -1,14 +1,14 @@
 'use client';
 
+import { AlertTriangle, CheckCircle, Clock, Wrench } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRepairWorkflows } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import Link from 'next/link';
-import { Wrench, CheckCircle, AlertTriangle, Clock } from 'lucide-react';
 import { RepairWorkflow } from '@/types';
 
 export default function RepairCenterPage() {
@@ -34,10 +34,7 @@ export default function RepairCenterPage() {
   };
 
   const getStatusBadge = (status: RepairWorkflow['status']) => {
-    const variants: Record<
-      RepairWorkflow['status'],
-      'primary' | 'success' | 'warning' | 'danger' | 'slate'
-    > = {
+    const variants: Record<RepairWorkflow['status'], 'primary' | 'success' | 'warning' | 'danger' | 'slate'> = {
       pending: 'slate',
       in_progress: 'primary',
       completed: 'success',

@@ -9,7 +9,8 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy.orm import Session
 
-from src.database import get_db
+from src.database import get_db, health_check as database_health_check
+from src.kafka_consumer import get_kafka_consumer
 from src.logger import get_correlation_id, set_correlation_id
 from src.models import Memory, Contradiction, Repair, Provenance, TrustScore, MemoryStatus, SourceCredibility
 from src.schemas import (
@@ -49,10 +50,11 @@ trust_calculator = None
 
 
 def init_services() -> None:
-    """Initialize all services."""
+    """Initialize all services once."""
     global embedding_service, contradiction_detector, memory_repair_engine, provenance_analyzer, trust_calculator
 
-    embedding_service = EmbeddingService()
+    if embedding_service is None:
+        embedding_service = EmbeddingService()
     contradiction_detector = ContradictionDetector(embedding_service)
     memory_repair_engine = MemoryRepairEngine(embedding_service)
     provenance_analyzer = ProvenanceAnalyzer()
@@ -80,8 +82,8 @@ async def health_check(
         version="0.1.0",
         dependencies={
             "embedding_service": "ready" if embedding_service else "unavailable",
-            "database": "ready",
-            "kafka": "ready" if False else "unavailable",
+            "database": "ready" if database_health_check() else "unavailable",
+            "kafka": "ready" if get_kafka_consumer() and get_kafka_consumer().enabled else "unavailable",
         },
     )
 
@@ -150,7 +152,7 @@ async def extract_memories(
         processing_time = (time.time() - start_time) * 1000
 
         return ExtractResponse(
-            extracted_memories=[MemoryResponse.from_attributes(memory)],
+            extracted_memories=[MemoryResponse.model_validate(memory)],
             metadata_extraction_confidence=0.8,
             processing_time_ms=processing_time,
         )
@@ -193,7 +195,7 @@ async def analyze_memories(
                 .filter(Contradiction.memory_id.in_(request.memory_ids))
                 .all()
             )
-            contradictions = [ContradictionResponse.from_attributes(c) for c in contradiction_records]
+            contradictions = [ContradictionResponse.model_validate(c) for c in contradiction_records]
 
         # Fetch trust scores if requested
         trust_scores = []
@@ -201,12 +203,12 @@ async def analyze_memories(
             trust_score_records = (
                 db.query(TrustScore).filter(TrustScore.memory_id.in_(request.memory_ids)).all()
             )
-            trust_scores = [TrustScoreResponse.from_attributes(ts) for ts in trust_score_records]
+            trust_scores = [TrustScoreResponse.model_validate(ts) for ts in trust_score_records]
 
         processing_time = (time.time() - start_time) * 1000
 
         return AnalyzeResponse(
-            memories=[MemoryResponse.from_attributes(m) for m in memories],
+            memories=[MemoryResponse.model_validate(m) for m in memories],
             contradictions=contradictions,
             trust_scores=trust_scores,
             analysis_summary={
@@ -290,8 +292,8 @@ async def detect_contradictions(
         processing_time = (time.time() - start_time) * 1000
 
         return DetectContradictionsResponse(
-            source_memory=MemoryResponse.from_attributes(source_memory),
-            contradictions_found=[ContradictionResponse.from_attributes(c) for c in stored_contradictions],
+            source_memory=MemoryResponse.model_validate(source_memory),
+            contradictions_found=[ContradictionResponse.model_validate(c) for c in stored_contradictions],
             total_comparison_count=len(comparison_memories),
             processing_time_ms=processing_time,
         )
@@ -422,7 +424,7 @@ async def get_memory(
     if not memory:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Memory not found")
 
-    return MemoryResponse.from_attributes(memory)
+    return MemoryResponse.model_validate(memory)
 
 
 @router.get("/trust/{memory_id}", response_model=TrustScoreResponse)
@@ -439,4 +441,4 @@ async def get_trust_score(
     if not trust_score:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trust score not found")
 
-    return TrustScoreResponse.from_attributes(trust_score)
+    return TrustScoreResponse.model_validate(trust_score)

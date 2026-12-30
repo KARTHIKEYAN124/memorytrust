@@ -1,5 +1,6 @@
 package com.memorytrust.core.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -39,12 +40,14 @@ public class DeletionRequest {
     @Column(nullable = false)
     private DeletionType deletionType;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "workspace_id", nullable = false)
     private Workspace workspace;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
+    @JoinColumn(name = "user_entity_id")
     private User user;
 
     @Column(nullable = false, columnDefinition = "TEXT")

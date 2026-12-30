@@ -39,6 +39,7 @@ class MemoryWorker:
         """
         self.settings = settings
         self.event_handlers = EventHandlers()
+        self.health_app: Optional[FastAPI] = None
         self.consumers: dict[str, KafkaConsumer] = {}
         self.health_server: Optional[Server] = None
         self._running = False
@@ -109,6 +110,7 @@ class MemoryWorker:
         """Start health check HTTP server."""
         try:
             app = FastAPI(title=self.settings.app_name)
+            self.health_app = app
 
             @app.get("/health")
             async def health_check() -> dict[str, Any]:
@@ -204,6 +206,7 @@ class MemoryWorker:
         )
 
         try:
+            job_id = None
             # Create job record
             job_id = await job_manager.create_job(
                 event_id=event_id,
@@ -235,14 +238,16 @@ class MemoryWorker:
 
         except asyncio.TimeoutError:
             error_msg = f"Processing timeout after {self.settings.jobs.timeout_seconds}s"
-            await job_manager.mark_failed(job_id, error_msg, should_retry=True)
+            if job_id:
+                await job_manager.mark_failed(job_id, error_msg, should_retry=True)
             kafka_client.send_to_dead_letter_queue(event_data, error_msg)
 
         except Exception as e:
             error_msg = str(e)
             # Determine if should retry (based on error type, could be extended)
             should_retry = not isinstance(e, ValueError)
-            await job_manager.mark_failed(job_id, error_msg, should_retry=should_retry)
+            if job_id:
+                await job_manager.mark_failed(job_id, error_msg, should_retry=should_retry)
 
             if not should_retry:
                 kafka_client.send_to_dead_letter_queue(event_data, error_msg)

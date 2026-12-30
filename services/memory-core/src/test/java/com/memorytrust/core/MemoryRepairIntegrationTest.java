@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.kafka.core.KafkaTemplate;
 import com.memorytrust.core.service.ProvenanceService;
 import org.springframework.test.context.ActiveProfiles;
@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
 @DataJpaTest
-@Import({MemoryRepairService.class, KnowledgeGraphService.class})
+@org.springframework.context.annotation.Import({MemoryRepairService.class, KnowledgeGraphService.class})
 @ActiveProfiles("test")
 class MemoryRepairIntegrationTest {
 
@@ -48,12 +48,14 @@ class MemoryRepairIntegrationTest {
     private Workspace workspace;
     private Memory testMemory;
 
+    @MockBean
+    private ProvenanceService provenanceService;
+
+    @MockBean
+    private KafkaTemplate<String, Object> kafkaTemplate;
+
     @BeforeEach
     void setUp() {
-        // Create mock ProvenanceService and KafkaTemplate
-        ProvenanceService provenanceService = mock(ProvenanceService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
-
         memoryRepairService = new MemoryRepairService(
             memoryRepository,
             repairJobRepository,
@@ -65,9 +67,14 @@ class MemoryRepairIntegrationTest {
             kafkaTemplate
         );
 
-        // Create workspace
+        Organization organization = new Organization();
+        organization.setName("Test Organization");
+        organization.setSlug("repair-test-org");
+        organization = entityManager.persistAndFlush(organization);
         workspace = new Workspace();
         workspace.setName("Test Workspace");
+        workspace.setSlug("repair-test-workspace");
+        workspace.setOrganization(organization);
         workspace.setStatus(Workspace.WorkspaceStatus.ACTIVE);
         workspace.setTotalMemories(0L);
         workspace = entityManager.persistAndFlush(workspace);

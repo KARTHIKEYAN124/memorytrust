@@ -1,352 +1,132 @@
-name: CI Pipeline
+name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, master, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, master, develop]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  lint-and-format:
-    name: Lint and Format Checks
+  java:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-java@v4
         with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: "apps/web/package.json"
-
-      - name: Install dependencies
-        working-directory: apps/web
-        run: npm ci
-
-      - name: Run ESLint
-        working-directory: apps/web
-        run: npm run lint
-
-      - name: Check formatting
-        working-directory: apps/web
-        run: npm run format:check
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: "21"
-          distribution: "temurin"
+          distribution: temurin
+          java-version: '21'
           cache: maven
-
-      - name: Run Checkstyle
+      - name: Test memory core
         working-directory: services/memory-core
-        run: mvn checkstyle:check || true
-
-  dependency-audit:
-    name: Dependency Auditing
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: "apps/web/package.json"
-
-      - name: Audit npm dependencies
-        working-directory: apps/web
-        run: npm audit --production 2>&1 || true
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: "21"
-          distribution: "temurin"
-          cache: maven
-
-      - name: Check for vulnerable Maven dependencies
-        working-directory: services/memory-core
-        run: mvn org.owasp:dependency-check-maven:check -DskipProvidedScope=true || true
-
-  type-checking:
-    name: Type Checking
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: "apps/web/package.json"
-
-      - name: Install dependencies
-        working-directory: apps/web
-        run: npm ci
-
-      - name: Type check TypeScript
-        working-directory: apps/web
-        run: npm run type-check
-
-  unit-tests-java:
-    name: Unit Tests (Java)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: memorytrust_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-      redis:
-        image: redis:7-alpine
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: "21"
-          distribution: "temurin"
-          cache: maven
-
-      - name: Run unit tests
-        working-directory: services/memory-core
-        env:
-          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/memorytrust_test
-          SPRING_DATASOURCE_USERNAME: postgres
-          SPRING_DATASOURCE_PASSWORD: postgres
-          SPRING_REDIS_HOST: localhost
-          SPRING_REDIS_PORT: 6379
-        run: mvn test -DskipITs
-
-      - name: Upload test results
+        run: mvn test
+      - name: Upload Java test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: java-unit-test-results
+          name: java-test-results
           path: services/memory-core/target/surefire-reports/
 
-      - name: Publish test results
-        if: always()
-        uses: EnricoMi/publish-unit-test-result-action@v2
-        with:
-          files: services/memory-core/target/surefire-reports/TEST-*.xml
-          check_name: Java Unit Test Results
-
-  unit-tests-typescript:
-    name: Unit Tests (TypeScript)
+  web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: "apps/web/package.json"
-
-      - name: Install dependencies
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install web dependencies
         working-directory: apps/web
         run: npm ci
-
-      - name: Run unit tests
+      - name: Check web formatting
         working-directory: apps/web
-        run: npm test -- --coverage --watchAll=false 2>&1 || true
+        run: npm run format:check
+      - name: Type check web
+        working-directory: apps/web
+        run: npm run type-check
+      - name: Lint web
+        working-directory: apps/web
+        run: npm run lint
+      - name: Build web
+        working-directory: apps/web
+        run: npm run build
 
-      - name: Upload coverage reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: typescript-coverage
-          path: apps/web/coverage/
-
-  integration-tests:
-    name: Integration Tests
+  typescript-sdk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+      - uses: actions/setup-node@v4
         with:
-          java-version: "21"
-          distribution: "temurin"
-          cache: maven
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: packages/typescript-sdk/package-lock.json
+      - name: Test TypeScript SDK
+        working-directory: packages/typescript-sdk
+        run: npm ci && npm run build && npm test -- --run
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Run integration tests with Testcontainers
-        working-directory: services/memory-core
-        env:
-          TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
-          TESTCONTAINERS_RYUK_DISABLED: true
-        run: mvn verify -DskipUnitTests=true -DskipITs=false
-
-      - name: Upload integration test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: integration-test-results
-          path: services/memory-core/target/failsafe-reports/
-
-      - name: Publish integration test results
-        if: always()
-        uses: EnricoMi/publish-unit-test-result-action@v2
-        with:
-          files: services/memory-core/target/failsafe-reports/TEST-*.xml
-          check_name: Integration Test Results
-
-  build-docker:
-    name: Build Docker Images
+  python:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      matrix:
-        service:
-          - memory-core
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build ${{ matrix.service }} image
-        uses: docker/build-push-action@v5
+      - uses: actions/setup-python@v5
         with:
-          context: services/${{ matrix.service }}
-          file: services/${{ matrix.service }}/Dockerfile
+          python-version: '3.11'
+          cache: pip
+      - name: Install runtime and test dependencies
+        working-directory: services/ai-engine
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install -e '.[dev]'
+          .venv/bin/pip install -e ../memory-worker -e ../../packages/mcp-server -e ../../packages/python-sdk
+      - name: Test AI engine
+        working-directory: services/ai-engine
+        run: .venv/bin/python -m pytest -q
+      - name: Test worker
+        working-directory: services/memory-worker
+        run: ../ai-engine/.venv/bin/python -m pytest -q
+      - name: Test MCP server
+        working-directory: packages/mcp-server
+        run: ../../services/ai-engine/.venv/bin/python -m pytest -q
+      - name: Test Python SDK
+        working-directory: packages/python-sdk
+        run: ../../services/ai-engine/.venv/bin/python -m pytest -q
+
+  containers:
+    runs-on: ubuntu-latest
+    needs: [java, web, python]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build memory core image
+        uses: docker/build-push-action@v6
+        with:
+          context: services/memory-core
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-  security-scan:
-    name: Security Scanning
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+      - name: Build web image
+        uses: docker/build-push-action@v6
         with:
-          java-version: "21"
-          distribution: "temurin"
-          cache: maven
-
-      - name: Run OWASP Dependency Check
-        working-directory: services/memory-core
-        run: |
-          mvn org.owasp:dependency-check-maven:check \
-            -DskipProvidedScope=true \
-            -DfailBuildOnCVSS=7 \
-            -DsuppressionFile=../../.github/dependency-check-suppressions.xml || true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+          context: apps/web
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build AI engine image
+        uses: docker/build-push-action@v6
         with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: "apps/web/package.json"
-
-      - name: Run npm audit
-        working-directory: apps/web
-        run: npm audit --audit-level=moderate 2>&1 || true
-
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+          context: services/ai-engine
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build worker image
+        uses: docker/build-push-action@v6
         with:
-          scan-type: "fs"
-          scan-ref: "."
-          format: "sarif"
-          output: "trivy-results.sarif"
-          severity: "HIGH,CRITICAL"
-
-      - name: Upload Trivy results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: "trivy-results.sarif"
-          wait-for-processing: true
-
-  sbom-generation:
-    name: SBOM Generation
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: "21"
-          distribution: "temurin"
-          cache: maven
-
-      - name: Generate CycloneDX SBOM for Java
-        working-directory: services/memory-core
-        run: mvn cyclonedx:makeBom -DskipTests
-
-      - name: Upload SBOM artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: sbom
-          path: |
-            services/memory-core/target/bom.xml
-
-  build-status:
-    name: Build Status
-    runs-on: ubuntu-latest
-    needs:
-      - lint-and-format
-      - dependency-audit
-      - type-checking
-      - unit-tests-java
-      - unit-tests-typescript
-      - integration-tests
-      - build-docker
-      - security-scan
-      - sbom-generation
-    if: always()
-    steps:
-      - name: Check build status
-        run: |
-          if [ "${{ needs.lint-and-format.result }}" != "success" ] && \
-             [ "${{ needs.dependency-audit.result }}" != "success" ] && \
-             [ "${{ needs.type-checking.result }}" != "success" ] && \
-             [ "${{ needs.unit-tests-java.result }}" != "success" ] && \
-             [ "${{ needs.unit-tests-typescript.result }}" != "success" ] && \
-             [ "${{ needs.integration-tests.result }}" != "success" ] && \
-             [ "${{ needs.build-docker.result }}" != "success" ]; then
-            echo "Critical checks failed"
-            exit 1
-          fi
+          context: services/memory-worker
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

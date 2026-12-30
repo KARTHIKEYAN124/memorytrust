@@ -1,14 +1,17 @@
 'use client';
 
+import { AlertCircle, AlertTriangle, Shield } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useSecurityIncidents } from '@/api/hooks';
+import { useResolveSecurityIncident, useSecurityIncidents } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Shield, AlertCircle } from 'lucide-react';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function SecurityPage() {
+  const resolve = useResolveSecurityIncident();
+  const router = useRouter();
   const [page, setPage] = useState(1);
   const [filterSeverity, setFilterSeverity] = useState<string | undefined>(undefined);
   const [filterResolved, setFilterResolved] = useState<boolean | undefined>(undefined);
@@ -57,9 +60,7 @@ export default function SecurityPage() {
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm text-slate-600 mb-1">Total Incidents</p>
-                  <p className="text-3xl font-bold text-slate-900">
-                    {incidents?.total || 0}
-                  </p>
+                  <p className="text-3xl font-bold text-slate-900">{incidents?.total || 0}</p>
                 </div>
                 <AlertCircle size={28} className="text-warning-600" />
               </div>
@@ -153,22 +154,15 @@ export default function SecurityPage() {
         {!isLoading && incidents && incidents.data.length > 0 ? (
           <div className="space-y-4">
             {incidents.data.map((incident) => (
-              <Card
-                key={incident.id}
-                className={incident.resolved ? '' : 'border-danger-200 border-l-4'}
-              >
+              <Card key={incident.id} className={incident.resolved ? '' : 'border-danger-200 border-l-4'}>
                 <CardBody>
                   <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
                         <span className="text-2xl">{getIncidentIcon(incident.type)}</span>
                         <div>
-                          <p className="font-semibold text-slate-900 capitalize">
-                            {incident.type.replace('_', ' ')}
-                          </p>
-                          <p className="text-xs text-slate-600">
-                            {new Date(incident.timestamp).toLocaleString()}
-                          </p>
+                          <p className="font-semibold text-slate-900 capitalize">{incident.type.replace('_', ' ')}</p>
+                          <p className="text-xs text-slate-600">{new Date(incident.timestamp).toLocaleString()}</p>
                         </div>
                         <Badge variant={getSeverityColor(incident.severity)} size="sm">
                           {incident.severity}
@@ -213,10 +207,21 @@ export default function SecurityPage() {
                     <div className="flex flex-col gap-2">
                       {!incident.resolved && (
                         <>
-                          <Button variant="primary" size="sm">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => router.push('/memories/' + incident.affectedMemories[0])}
+                          >
                             Investigate
                           </Button>
-                          <Button variant="secondary" size="sm">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              const resolution = prompt('How was this incident resolved?')?.trim();
+                              if (resolution) resolve.mutate({ incidentId: incident.id, resolution });
+                            }}
+                          >
                             Resolve
                           </Button>
                         </>

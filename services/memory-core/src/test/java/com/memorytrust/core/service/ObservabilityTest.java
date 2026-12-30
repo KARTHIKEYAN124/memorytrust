@@ -5,7 +5,6 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * - Database performance metrics
  * - Kafka metrics
  */
-@SpringBootTest
 @DisplayName("Observability Infrastructure Tests")
 public class ObservabilityTest {
 

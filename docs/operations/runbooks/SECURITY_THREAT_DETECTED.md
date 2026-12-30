@@ -211,7 +211,7 @@ curl http://localhost:9090/api/v1/query?query='increase(memorytrust_threats_dete
 curl http://localhost:8080/actuator/health
 
 # 3. Run security tests
-docker exec memorytrust-memory-core ./gradlew test -Dgroups=security
+docker exec memorytrust-memory-core mvn test
 
 # 4. Monitor for 1 hour
 # Watch: Security Events Dashboard for any new threats

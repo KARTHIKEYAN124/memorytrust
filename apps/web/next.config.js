@@ -1,7 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  swcMinify: true,
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production',
   },
@@ -12,7 +11,7 @@ const nextConfig = {
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, max-age=0, must-revalidate',
+            value: 'private, no-store',
           },
           {
             key: 'X-Content-Type-Options',
@@ -27,16 +26,18 @@ const nextConfig = {
     ];
   },
   rewrites: async () => {
+    if (!process.env.MEMORYTRUST_CORE_URL) return [];
     return {
       beforeFiles: [
         {
           source: '/api/:path*',
-          destination: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080'}/api/:path*`,
+          destination: `${process.env.MEMORYTRUST_CORE_URL}/api/:path*`,
         },
       ],
     };
   },
   env: {
+    NEXT_PUBLIC_DEMO_ONLY: process.env.NEXT_PUBLIC_DEMO_ONLY || 'false',
     APP_VERSION: '1.0.0',
   },
 };

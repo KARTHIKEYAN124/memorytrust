@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -15,9 +18,11 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class SecurityIntegrationTest {
 
     @Mock
@@ -30,6 +35,9 @@ class SecurityIntegrationTest {
     private MemoryRepository memoryRepository;
 
     @Mock
+    private UserRepository userRepository;
+
+    @Mock
     private DurableWorkflowJobRepository workflowJobRepository;
 
     @Mock
@@ -37,6 +45,9 @@ class SecurityIntegrationTest {
 
     @Mock
     private RedisTemplate<String, String> redisTemplate;
+
+    @Mock
+    private ValueOperations<String, String> valueOperations;
 
     private MemoryAccessController accessController;
     private AdaptiveRateLimiter rateLimiter;
@@ -46,7 +57,9 @@ class SecurityIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        accessController = new MemoryAccessController(auditLogRepository, redisTemplate);
+        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        lenient().when(redisTemplate.getExpire(anyString(), any())).thenReturn(60000L);
+        accessController = new MemoryAccessController(auditLogRepository, memoryRepository, userRepository, redisTemplate);
         rateLimiter = new AdaptiveRateLimiter(redisTemplate);
         threatAnalyzer = new ThreatAnalyzer();
         securityService = new AdvancedSecurityService(auditLogRepository, threatAnalyzer, rateLimiter);
@@ -63,11 +76,12 @@ class SecurityIntegrationTest {
         Long memoryId = 1L;
         String action = "READ";
 
-        when(redisTemplate.opsForValue().get(anyString())).thenReturn(null);
+        when(valueOperations.get("tenant_check:user-123:1")).thenReturn("VALID");
+        when(memoryRepository.findById(memoryId)).thenReturn(Optional.of(createAuthorizedMemory()));
 
         // Act
         MemoryAccessController.PermissionCheckResult result =
-            accessController.checkMemoryAccess(userId, memoryId, action, "ws-1", "192.168.1.1", "Mozilla");
+            accessController.checkMemoryAccess(userId, memoryId, action, "1", "192.168.1.1", "Mozilla");
 
         // Assert
         assertTrue(result.isAllowed());
@@ -81,11 +95,11 @@ class SecurityIntegrationTest {
         Long memoryId = 1L;
         String action = "DELETE";
 
-        when(redisTemplate.opsForValue().get(anyString())).thenReturn("DENY");
+        when(valueOperations.get(anyString())).thenReturn("DENY");
 
         // Act
         MemoryAccessController.PermissionCheckResult result =
-            accessController.checkMemoryAccess(userId, memoryId, action, "ws-1", "192.168.1.1", "Mozilla");
+            accessController.checkMemoryAccess(userId, memoryId, action, "1", "192.168.1.1", "Mozilla");
 
         // Assert
         assertFalse(result.isAllowed());
@@ -97,7 +111,7 @@ class SecurityIntegrationTest {
         String userId = "attacker-user";
 
         // Simulate threat score building
-        when(redisTemplate.opsForValue().get(contains("threat_score")))
+        when(valueOperations.get(contains("threat_score")))
             .thenReturn("0.95"); // Critical threat
 
         // Act
@@ -152,7 +166,8 @@ class SecurityIntegrationTest {
         SecurityIncident incident = new SecurityIncident();
         incident.setIncidentId("incident-123");
 
-        when(securityIncidentRepository.save(any(SecurityIncident.class))).thenReturn(incident);
+        when(auditLogRepository.findByUserAndDateRange(anyString(), any(), any()))
+            .thenReturn(java.util.Collections.emptyList());
 
         // Act
         AdvancedSecurityService.SecurityAlert alert = securityService.detectSophisticatedAttacks("user-123", "ws-1");
@@ -204,15 +219,17 @@ class SecurityIntegrationTest {
         String userId = "user-123";
         Long memoryId = 1L;
 
-        when(redisTemplate.opsForValue().get(contains("permissions")))
+        when(valueOperations.get("permissions:user-123:1:READ"))
             .thenReturn(null)
             .thenReturn("ALLOW"); // Cached on second call
+        when(valueOperations.get("tenant_check:user-123:1")).thenReturn("VALID");
+        when(memoryRepository.findById(memoryId)).thenReturn(Optional.of(createAuthorizedMemory()));
 
         // Act
         MemoryAccessController.PermissionCheckResult result1 =
-            accessController.checkMemoryAccess(userId, memoryId, "READ", "ws-1", "192.168.1.1", "Mozilla");
+            accessController.checkMemoryAccess(userId, memoryId, "READ", "1", "192.168.1.1", "Mozilla");
         MemoryAccessController.PermissionCheckResult result2 =
-            accessController.checkMemoryAccess(userId, memoryId, "READ", "ws-1", "192.168.1.1", "Mozilla");
+            accessController.checkMemoryAccess(userId, memoryId, "READ", "1", "192.168.1.1", "Mozilla");
 
         // Assert
         assertTrue(result1.isAllowed());
@@ -231,10 +248,19 @@ class SecurityIntegrationTest {
         when(auditLogRepository.save(any(MemoryAuditLog.class))).thenReturn(auditLog);
 
         // Act
-        accessController.checkMemoryAccess("user-123", 1L, "DELETE", "ws-1", "192.168.1.1", "Mozilla");
+        accessController.checkMemoryAccess("user-123", 1L, "DELETE", "1", "192.168.1.1", "Mozilla");
 
         // Assert
         // Audit log should be saved through the access controller
+    }
+
+    private Memory createAuthorizedMemory() {
+        Workspace workspace = new Workspace();
+        workspace.setId(1L);
+        Memory memory = new Memory();
+        memory.setId(1L);
+        memory.setWorkspace(workspace);
+        return memory;
     }
 
     @Test
@@ -244,7 +270,7 @@ class SecurityIntegrationTest {
         String assignedWorkspace = "ws-1";
         String unintendedWorkspace = "ws-999";
 
-        when(redisTemplate.opsForValue().get(contains("tenant_check")))
+        when(valueOperations.get(contains("tenant_check")))
             .thenReturn(null); // Not cached
 
         // Act

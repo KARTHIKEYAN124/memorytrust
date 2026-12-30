@@ -1,223 +1,128 @@
-/**
- * HTTP API client for MemoryTrust.
- */
-
-import axios, {
-  AxiosClient,
-  AxiosError,
-  AxiosInstance,
-  AxiosRequestConfig,
-} from "axios";
+/** Axios transport for Spring (`/api/v1`) and the session-cookie demo. */
+import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from "axios";
 
 export interface APIClientConfig {
-  baseURL: string;
-  apiKey: string;
+  baseURL?: string;
+  baseUrl?: string;
+  apiUrl?: string;
+  apiKey?: string;
+  sessionToken?: string;
+  demo?: boolean;
   timeout?: number;
   maxRetries?: number;
   callsPerMinute?: number;
+  /** Useful for a custom adapter or mocked transport in tests. */
+  adapter?: AxiosRequestConfig["adapter"];
 }
 
-export interface APIResponse<T> {
-  data: T;
-  status: number;
-  statusText: string;
-}
+export interface APIResponse<T> { data: T; status: number; statusText: string; }
 
-/**
- * Simple rate limiter for API calls.
- */
-class RateLimiter {
-  private minInterval: number;
-  private lastCallTime: number = 0;
-
-  constructor(callsPerMinute: number = 60) {
-    this.minInterval = (60 * 1000) / callsPerMinute; // Convert to milliseconds
-  }
-
-  async waitIfNeeded(): Promise<void> {
-    const elapsed = Date.now() - this.lastCallTime;
-    if (elapsed < this.minInterval) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, this.minInterval - elapsed)
-      );
-    }
-    this.lastCallTime = Date.now();
+export class APIError extends Error {
+  constructor(message: string, public readonly statusCode?: number, public readonly responseBody?: unknown) {
+    super(message);
+    this.name = "APIError";
   }
 }
 
-/**
- * HTTP API client for MemoryTrust API.
- */
 export class APIClient {
   private client: AxiosInstance;
-  private rateLimiter: RateLimiter;
+  private rateLimit: number;
+  private lastCall = 0;
   private maxRetries: number;
 
   constructor(config: APIClientConfig) {
-    if (!config.baseURL) {
-      throw new Error("baseURL is required");
-    }
-    if (!config.apiKey) {
-      throw new Error("apiKey is required");
-    }
-
-    this.maxRetries = config.maxRetries || 3;
-    this.rateLimiter = new RateLimiter(config.callsPerMinute || 60);
-
+    const baseURL = config.baseURL ?? config.baseUrl ?? config.apiUrl;
+    if (!baseURL) throw new Error("baseURL, baseUrl, or apiUrl is required");
+    this.maxRetries = config.maxRetries ?? 3;
+    this.rateLimit = 60000 / (config.callsPerMinute ?? 60);
     this.client = axios.create({
-      baseURL: config.baseURL.replace(/\/$/, ""),
-      timeout: (config.timeout || 30) * 1000,
+      baseURL: baseURL.replace(/\/$/, ""),
+      timeout: (config.timeout ?? 30) * 1000,
+      adapter: config.adapter,
+      withCredentials: true,
       headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-        "User-Agent": "memorytrust-typescript-sdk/1.0",
+        ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+        ...(config.sessionToken ? { Cookie: `memorytrust_token=${config.sessionToken}` } : {}),
         "Content-Type": "application/json",
       },
     });
-
-    // Add retry interceptor
-    this.setupRetryInterceptor();
   }
 
-  private setupRetryInterceptor(): void {
-    this.client.interceptors.response.use(
-      (response) => response,
-      async (error: AxiosError) => {
-        const config = error.config as AxiosRequestConfig & { retryCount?: number };
+  private async throttle(): Promise<void> {
+    const wait = this.rateLimit - (Date.now() - this.lastCall);
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.lastCall = Date.now();
+  }
 
-        if (!config.retryCount) {
-          config.retryCount = 0;
+  private async request<T>(method: string, endpoint: string, data?: unknown,
+    params?: Record<string, unknown>): Promise<APIResponse<T>> {
+    let attempt = 0;
+    for (;;) {
+      await this.throttle();
+      try {
+        const response = await this.client.request<unknown>({
+          method, url: `/api/v1${endpoint}`, data, params,
+          paramsSerializer: { serialize: (value) => new URLSearchParams(
+            Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined && v !== null)
+              .map(([k, v]) => [k, String(v)])).toString() },
+        });
+        const setCookie = response.headers["set-cookie"] as string[] | string | undefined;
+        const session = (Array.isArray(setCookie) ? setCookie[0] : setCookie)?.match(/memorytrust_token=([^;]*)/)?.[1];
+        if (session !== undefined && typeof document === "undefined") {
+          if (session) this.client.defaults.headers.common.Cookie = `memorytrust_token=${session}`;
+          else delete this.client.defaults.headers.common.Cookie;
         }
-
-        // Don't retry if we've exceeded max retries or it's a client error
-        if (config.retryCount! >= this.maxRetries || (error.response?.status || 500) < 500) {
-          return Promise.reject(error);
+        const body = response.data as { success?: boolean; data?: unknown; error?: unknown };
+        if (body && typeof body === "object" && body.success === true && "data" in body) {
+          return { data: body.data as T, status: response.status, statusText: response.statusText };
         }
-
-        config.retryCount!++;
-
-        // Exponential backoff: 1s, 2s, 4s, 8s, etc.
-        const delay = Math.min(1000 * Math.pow(2, config.retryCount! - 1), 10000);
-        await new Promise((resolve) => setTimeout(resolve, delay));
-
-        return this.client(config);
-      }
-    );
-  }
-
-  async get<T>(
-    endpoint: string,
-    params?: Record<string, unknown>
-  ): Promise<APIResponse<T>> {
-    await this.rateLimiter.waitIfNeeded();
-
-    try {
-      const response = await this.client.get<T>(`/api/v1${endpoint}`, { params });
-      return {
-        data: response.data,
-        status: response.status,
-        statusText: response.statusText,
-      };
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
-  async post<T>(
-    endpoint: string,
-    data?: Record<string, unknown>,
-    params?: Record<string, unknown>
-  ): Promise<APIResponse<T>> {
-    await this.rateLimiter.waitIfNeeded();
-
-    try {
-      const response = await this.client.post<T>(`/api/v1${endpoint}`, data, {
-        params,
-      });
-      return {
-        data: response.data,
-        status: response.status,
-        statusText: response.statusText,
-      };
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
-  async patch<T>(
-    endpoint: string,
-    data?: Record<string, unknown>,
-    params?: Record<string, unknown>
-  ): Promise<APIResponse<T>> {
-    await this.rateLimiter.waitIfNeeded();
-
-    try {
-      const response = await this.client.patch<T>(`/api/v1${endpoint}`, data, {
-        params,
-      });
-      return {
-        data: response.data,
-        status: response.status,
-        statusText: response.statusText,
-      };
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
-  async delete<T>(
-    endpoint: string,
-    data?: Record<string, unknown>,
-    params?: Record<string, unknown>
-  ): Promise<APIResponse<T>> {
-    await this.rateLimiter.waitIfNeeded();
-
-    try {
-      const response = await this.client.delete<T>(`/api/v1${endpoint}`, {
-        data,
-        params,
-      });
-      return {
-        data: response.data,
-        status: response.status,
-        statusText: response.statusText,
-      };
-    } catch (error) {
-      this.handleError(error);
-      throw error;
-    }
-  }
-
-  private handleError(error: unknown): void {
-    if (axios.isAxiosError(error)) {
-      const status = error.response?.status;
-      const responseBody = error.response?.data;
-
-      switch (status) {
-        case 429:
-          const retryAfter = error.response?.headers["retry-after"];
-          const errorMessage = `Rate limit exceeded. Retry after ${retryAfter || "unknown"} seconds`;
-          throw new Error(errorMessage);
-        case 404:
-          throw new Error(`Resource not found: ${responseBody}`);
-        case 409:
-          throw new Error("Memory conflict detected");
-        case 400:
-        case 422:
-          throw new Error(`Validation error: ${JSON.stringify(responseBody)}`);
-        default:
-          if (status && status >= 500) {
-            throw new Error(`Server error (${status}): ${responseBody}`);
-          }
-          throw error;
+        return { data: response.data as T, status: response.status, statusText: response.statusText };
+      } catch (error) {
+        if (!axios.isAxiosError(error)) throw error;
+        const status = error.response?.status;
+        const retryable = !status || status >= 500;
+        if (retryable && ++attempt < this.maxRetries) {
+          await new Promise((resolve) => setTimeout(resolve, Math.min(2 ** (attempt - 1) * 1000, 10000)));
+          continue;
+        }
+        this.handleError(error);
       }
     }
-    throw error;
   }
 
-  close(): void {
-    // Axios doesn't require explicit cleanup, but we provide this for API consistency
+  get<T>(endpoint: string, params?: Record<string, unknown>): Promise<APIResponse<T>> {
+    return this.request<T>("GET", endpoint, undefined, params);
   }
+  post<T>(endpoint: string, data?: Record<string, unknown>, params?: Record<string, unknown>): Promise<APIResponse<T>> {
+    return this.request<T>("POST", endpoint, data, params);
+  }
+  put<T>(endpoint: string, data?: Record<string, unknown>, params?: Record<string, unknown>): Promise<APIResponse<T>> {
+    return this.request<T>("PUT", endpoint, data, params);
+  }
+  delete<T>(endpoint: string, data?: Record<string, unknown>, params?: Record<string, unknown>): Promise<APIResponse<T>> {
+    return this.request<T>("DELETE", endpoint, data, params);
+  }
+
+  setAccessToken(token?: string): void {
+    if (token) this.client.defaults.headers.common.Authorization = `Bearer ${token}`;
+    else delete this.client.defaults.headers.common.Authorization;
+  }
+
+  clearSession(): void {
+    this.setAccessToken();
+    delete this.client.defaults.headers.common.Cookie;
+  }
+
+  private handleError(error: AxiosError): never {
+    const status = error.response?.status;
+    const body = error.response?.data as { error?: { message?: string } | string; message?: string } | undefined;
+    const message = typeof body?.error === "object" ? body.error.message : body?.error ?? body?.message ?? error.message;
+    if (status === 404) throw new APIError(`Resource not found: ${message}`, status, body);
+    if (status === 409) throw new APIError(`Conflict: ${message}`, status, body);
+    if (status === 429) throw new APIError(`Rate limit exceeded: ${message}`, status, body);
+    if (status && status >= 400 && status < 500) throw new APIError(`API error (${status}): ${message}`, status, body);
+    throw new APIError(message || "Request failed", status, body);
+  }
+
+  close(): void { /* Axios has no persistent resources to close. */ }
 }

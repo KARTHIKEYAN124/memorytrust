@@ -1,20 +1,25 @@
 'use client';
 
+import { AlertTriangle, ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
-import { useMemories, useSearchMemories } from '@/api/hooks';
+import { useAgents, useCreateMemory, useMemories, useSearchMemories, useUserSettings } from '@/api/hooks';
 import { Navbar } from '@/components/layout/navbar';
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import Link from 'next/link';
-import { Search, AlertTriangle, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Memory } from '@/types';
 
 export default function MemoriesPage() {
+  const { data: settings } = useUserSettings();
+  const create = useCreateMemory();
+  const { data: agents } = useAgents({ status: 'active', limit: 100 });
   const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const pageSize = settings?.display.itemsPerPage || 20;
   const [filters, setFilters] = useState({
     status: [] as string[],
     sourceType: [] as string[],
@@ -22,14 +27,16 @@ export default function MemoriesPage() {
 
   const { data: allMemories, isLoading: allLoading } = useMemories({
     page,
-    limit: 20,
+    limit: pageSize,
     status: filters.status.length > 0 ? (filters.status as any) : undefined,
     sourceType: filters.sourceType.length > 0 ? (filters.sourceType as any) : undefined,
   });
 
   const { data: searchResults, isLoading: searchLoading } = useSearchMemories(searchQuery, {
+    status: filters.status as Memory['status'][],
+    sourceType: filters.sourceType as Memory['sourceType'][],
     page,
-    limit: 20,
+    limit: pageSize,
   });
 
   const isLoading = searchQuery ? searchLoading : allLoading;
@@ -54,7 +61,10 @@ export default function MemoriesPage() {
   };
 
   const getStatusBadge = (status: Memory['status']) => {
-    const statusConfig: Record<Memory['status'], { variant: 'primary' | 'success' | 'warning' | 'danger' | 'slate'; label: string }> = {
+    const statusConfig: Record<
+      Memory['status'],
+      { variant: 'primary' | 'success' | 'warning' | 'danger' | 'slate'; label: string }
+    > = {
       active: { variant: 'success', label: 'Active' },
       contested: { variant: 'warning', label: 'Contested' },
       quarantined: { variant: 'danger', label: 'Quarantined' },
@@ -78,25 +88,88 @@ export default function MemoriesPage() {
           <p className="text-slate-600">Search and browse all memories in the system</p>
         </div>
 
+        <form
+          className="bg-white border rounded-xl p-5 mb-6 space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget,
+              values = new FormData(form);
+            const content = String(values.get('content')).trim();
+            if (!content) return;
+            try {
+              await create.mutateAsync({
+                content,
+                agentId: String(values.get('agentId') || '') || undefined,
+              });
+              form.reset();
+              setPage(1);
+              setSearchQuery('');
+              setSearchInput('');
+              setFilters({ status: [], sourceType: [] });
+            } catch {
+              /* The form displays the error below. */
+            }
+          }}
+        >
+          <textarea
+            aria-label="Memory content"
+            placeholder="Write a memory, or use key: value to compare facts"
+            name="content"
+            className="p-3 w-full rounded border"
+            required
+            maxLength={8000}
+          />
+          <div className="flex gap-3 flex-wrap">
+            <select className="border rounded px-3" aria-label="Memory source" name="agentId">
+              <option value="">My account</option>
+              {agents?.data.map((agent) => (
+                <option key={agent.id} value={agent.id}>
+                  {agent.name}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" disabled={create.isPending}>
+              Add Memory
+            </Button>
+          </div>
+          {create.isError && <p role="alert">Could not save your memory. Refresh and retry.</p>}
+        </form>
         {/* Search Bar */}
         <Card className="mb-6">
           <CardBody>
-            <div className="flex gap-2">
+            <form
+              className="flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setPage(1);
+                setSearchQuery(searchInput.trim());
+              }}
+            >
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-3 text-slate-400" size={20} />
                 <input
                   type="text"
-                  placeholder="Search memories by content, source, or tags..."
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setPage(1);
-                  }}
+                  placeholder="Search memory content..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                 />
               </div>
-              <Button variant="primary">Search</Button>
-            </div>
+              <Button variant="primary" type="submit">
+                Search
+              </Button>
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setSearchQuery('');
+                  setPage(1);
+                }}
+              >
+                Clear
+              </Button>
+            </form>
           </CardBody>
         </Card>
 
@@ -156,14 +229,14 @@ export default function MemoriesPage() {
         {/* Memories List */}
         {!isLoading && data && data.data.length > 0 && (
           <>
-            <div className="space-y-4 mb-8">
+            <div className={settings?.display.compactMode ? 'space-y-1 mb-8' : 'space-y-4 mb-8'}>
               {data.data.map((memory) => {
                 const trustBadge = getTrustScoreBadge(memory.trustScore);
                 const statusBadge = getStatusBadge(memory.status);
 
                 return (
                   <Card key={memory.id} className="hover:shadow-md transition-shadow">
-                    <CardBody>
+                    <CardBody className={settings?.display.compactMode ? '!py-2' : ''}>
                       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-3 mb-2">
@@ -182,7 +255,8 @@ export default function MemoriesPage() {
                               <span className="font-medium">Source:</span> {memory.source} ({memory.sourceType})
                             </p>
                             <p>
-                              <span className="font-medium">Created:</span> {new Date(memory.createdAt).toLocaleDateString()}
+                              <span className="font-medium">Created:</span>{' '}
+                              {new Date(memory.createdAt).toLocaleDateString()}
                             </p>
                           </div>
 
@@ -213,7 +287,7 @@ export default function MemoriesPage() {
             {/* Pagination */}
             <div className="flex items-center justify-between">
               <p className="text-sm text-slate-600">
-                Showing {(page - 1) * 20 + 1} to {Math.min(page * 20, data.total)} of {data.total} memories
+                Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, data.total)} of {data.total} memories
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -225,12 +299,12 @@ export default function MemoriesPage() {
                   <ChevronLeft size={18} />
                 </Button>
                 <span className="text-sm font-medium text-slate-900">
-                  Page {page} of {Math.ceil(data.total / 20)}
+                  Page {page} of {Math.max(1, Math.ceil(data.total / pageSize))}
                 </span>
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={page >= Math.ceil(data.total / 20)}
+                  disabled={page >= Math.max(1, Math.ceil(data.total / pageSize))}
                   onClick={() => setPage(page + 1)}
                 >
                   <ChevronRight size={18} />

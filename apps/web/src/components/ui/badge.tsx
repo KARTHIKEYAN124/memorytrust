@@ -1,5 +1,5 @@
-import { HTMLAttributes } from 'react';
 import clsx from 'clsx';
+import { HTMLAttributes } from 'react';
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: 'primary' | 'success' | 'warning' | 'danger' | 'slate';

@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
     @Index(name = "idx_conflict_conflicting_memory", columnList = "conflicting_memory_id"),
     @Index(name = "idx_conflict_workspace", columnList = "workspace_id"),
     @Index(name = "idx_conflict_status", columnList = "status"),
-    @Index(name = "idx_conflict_created_at", columnList = "created_at")
+    @Index(name = "idx_conflict_created_at", columnList = "detected_at")
 })
 @NoArgsConstructor
 @AllArgsConstructor

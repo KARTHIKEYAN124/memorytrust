@@ -141,9 +141,9 @@ CREATE TABLE memory_tags (
 -- Memory Metadata
 CREATE TABLE memory_metadata (
     memory_id BIGINT NOT NULL,
-    key VARCHAR(255) NOT NULL,
-    value TEXT,
-    PRIMARY KEY (memory_id, key),
+    metadata_key VARCHAR(255) NOT NULL,
+    metadata_value TEXT,
+    PRIMARY KEY (memory_id, metadata_key),
     FOREIGN KEY (memory_id) REFERENCES memories(id)
 );
 
@@ -271,9 +271,9 @@ CREATE INDEX idx_pe_created_at ON provenance_events(created_at);
 -- Provenance Event Metadata
 CREATE TABLE provenance_event_metadata (
     event_id BIGINT NOT NULL,
-    key VARCHAR(255) NOT NULL,
-    value TEXT,
-    PRIMARY KEY (event_id, key),
+    metadata_key VARCHAR(255) NOT NULL,
+    metadata_value TEXT,
+    PRIMARY KEY (event_id, metadata_key),
     FOREIGN KEY (event_id) REFERENCES provenance_events(id)
 );
 
